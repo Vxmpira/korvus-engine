@@ -1087,6 +1087,37 @@ def verify():
     return _render("korvus_login.html", f'<div class="msg {cls}">{note}</div>')
 
 
+@app.route("/unsubscribe", methods=["GET", "POST"])
+def unsubscribe():
+    """The link in every weekly email. A GET only asks, because mail scanners
+    open links on their own and must not be able to unsubscribe anyone. A POST
+    does it: the button on that page, or a mail provider's one-click header.
+    &undo=1 puts the member back the same way."""
+    tok = (request.args.get("t") or "")[:120]
+    undo = request.args.get("undo") == "1"
+    safe = re.sub(r"[^A-Za-z0-9_\-]", "", tok)
+    if request.method == "POST":
+        try:
+            import korvus_weekly
+            who = korvus_weekly.unsubscribe(safe, resubscribe=undo)
+        except Exception:
+            who = None
+        if not who:
+            return _render("korvus_login.html", '<div class="msg err">That link is invalid or has expired.</div>'), 400
+        if undo:
+            return _render("korvus_login.html", '<div class="msg ok">You are back on the weekly email.</div>')
+        return _render("korvus_login.html",
+                       '<div class="msg ok">You are off the weekly email. Nothing else about your account changed. '
+                       f'<a href="/unsubscribe?t={safe}&undo=1" style="color:inherit;">Put me back</a></div>')
+    if len(safe) < 16:
+        return _render("korvus_login.html", '<div class="msg err">That link is invalid or has expired.</div>'), 400
+    ask, yes = (("Put you back on the weekly email?", "Yes, put me back") if undo
+                else ("Stop the weekly email from Korvus?", "Yes, unsubscribe"))
+    return _render("korvus_login.html",
+                   f'<div class="msg ok">{ask}<form method="post" action="/unsubscribe?t={safe}{"&undo=1" if undo else ""}" '
+                   f'style="margin:12px 0 0;"><button class="btn" type="submit">{yes}</button></form></div>')
+
+
 @app.route("/forgot")
 def forgot_page():
     return send_from_directory(HERE, "korvus_forgot.html")
@@ -1967,6 +1998,11 @@ def _warm_loop():
                 korvus_archive.tick()
             except Exception as e:
                 print(f"  [warm] archive: {e}")
+            try:                    # the weekly email: sends nothing unless the owner turned the automatic send on
+                import korvus_weekly
+                korvus_weekly.tick()
+            except Exception as e:
+                print(f"  [warm] weekly: {e}")
         _time.sleep(30)                 # quote-universe refresh cadence
 
 def _start_warmer():
