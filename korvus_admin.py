@@ -727,6 +727,104 @@ def admin_member():
         return jsonify({"ok": False, "error": str(e)}), 500
 
 
+# ----------------------------------------------------------------------------
+# WEEKLY EMAIL: the owner chooses who is on the list, member by member, and
+# controls every send. Members who unsubscribed themselves stay off.
+# ----------------------------------------------------------------------------
+@korvus_admin.route("/api/admin/weekly")
+@admin_required
+def admin_weekly():
+    """Owner view: the list (every current account and where it stands), the
+    automatic-send switch, and whether a real send is possible yet."""
+    try:
+        import korvus_weekly as weekly
+        return jsonify({"ok": True, **weekly.status()})
+    except Exception as e:
+        return jsonify({"ok": False, "error": str(e)}), 500
+
+
+@korvus_admin.route("/api/admin/weekly/list", methods=["POST"])
+@admin_required
+def admin_weekly_list():
+    """Owner switch: put one member on or off the weekly email list, or many
+    at once ({"all": true, "scope": "verified"|"pro"}). Never overrides a
+    member's own unsubscribe. Audited on the member timeline."""
+    data = request.get_json(silent=True) or {}
+    on = data.get("on")
+    if not isinstance(on, bool):
+        return jsonify({"ok": False, "error": "on must be true or false"}), 400
+    actor = getattr(current_user, "username", "?")
+    try:
+        import korvus_weekly as weekly
+        if data.get("all") is True:
+            scope = "pro" if data.get("scope") == "pro" else "verified"
+            return jsonify({"ok": True, "changed": weekly.set_listed_bulk(on, scope, actor)})
+        username = (data.get("username") or "").strip()
+        if not username:
+            return jsonify({"ok": False, "error": "username required"}), 400
+        ok, msg = weekly.set_listed(username, on, actor)
+        return (jsonify({"ok": True, "username": username, "on": on}) if ok
+                else (jsonify({"ok": False, "error": msg}), 400))
+    except Exception as e:
+        return jsonify({"ok": False, "error": str(e)}), 500
+
+
+@korvus_admin.route("/api/admin/weekly/auto", methods=["POST"])
+@admin_required
+def admin_weekly_auto():
+    """Owner switch: the automatic weekly send, off until turned on here."""
+    data = request.get_json(silent=True) or {}
+    on = bool(data.get("on"))
+    try:
+        import korvus_weekly as weekly
+        weekly.meta_set("auto", "1" if on else "0")
+        print(f"  [admin] {getattr(current_user, 'username', '?')} weekly email automatic send {'ON' if on else 'OFF'}")
+        return jsonify({"ok": True, "auto": on})
+    except Exception as e:
+        return jsonify({"ok": False, "error": str(e)}), 500
+
+
+@korvus_admin.route("/api/admin/weekly/preview")
+@admin_required
+def admin_weekly_preview():
+    """Owner tool: this week's issue exactly as a member would see it. Sends nothing."""
+    try:
+        import korvus_weekly as weekly
+        _subject, _text, html = weekly.preview(getattr(current_user, "username", ""))
+        return html
+    except Exception as e:
+        return jsonify({"ok": False, "error": str(e)}), 500
+
+
+@korvus_admin.route("/api/admin/weekly/test", methods=["POST"])
+@admin_required
+def admin_weekly_test():
+    """Owner tool: email this week's issue to the owner's own address only."""
+    try:
+        import korvus_weekly as weekly
+        ok, info = weekly.send_test(getattr(current_user, "username", ""))
+        return (jsonify({"ok": True, "to": info}) if ok else (jsonify({"ok": False, "error": info}), 400))
+    except Exception as e:
+        return jsonify({"ok": False, "error": str(e)}), 500
+
+
+@korvus_admin.route("/api/admin/weekly/send", methods=["POST"])
+@admin_required
+def admin_weekly_send():
+    """Owner action: send this week's issue to the list now. Needs
+    {"confirm": "SEND"}. A member who already had this week's issue is skipped."""
+    data = request.get_json(silent=True) or {}
+    if data.get("confirm") != "SEND":
+        return jsonify({"ok": False, "error": "confirm must be SEND"}), 400
+    try:
+        import korvus_weekly as weekly
+        res = weekly.send_issue()
+        print(f"  [admin] {getattr(current_user, 'username', '?')} sent the weekly email: {res}")
+        return (jsonify(res) if res.get("ok") else (jsonify(res), 400))
+    except Exception as e:
+        return jsonify({"ok": False, "error": str(e)}), 500
+
+
 @korvus_admin.route("/api/admin/preview", methods=["POST"])
 @admin_required
 def admin_preview():

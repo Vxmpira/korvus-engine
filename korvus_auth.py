@@ -97,7 +97,12 @@ def init_auth_db():
                      ("alert_opt_in", "INTEGER DEFAULT 1"),
                      ("last_login", "TEXT"),
                      ("tv_username", "TEXT"),
-                     ("lodestone_granted", "INTEGER DEFAULT 0")):
+                     ("lodestone_granted", "INTEGER DEFAULT 0"),
+                     # weekly email: the owner's list switch, the member's own
+                     # unsubscribe (locks the switch off), their private link key
+                     ("weekly_email", "INTEGER DEFAULT 0"),
+                     ("weekly_unsub", "TEXT"),
+                     ("weekly_token", "TEXT")):
         if col not in existing:
             conn.execute(f"ALTER TABLE users ADD COLUMN {col} {ddl}")
     # --- member timeline (admin console drawer). Append-only event log for
