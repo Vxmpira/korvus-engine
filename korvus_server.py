@@ -412,6 +412,55 @@ def api_feed_lab():
     return jsonify(out)
 
 
+@app.route("/api/feed/archive")
+def api_feed_archive():
+    """Server-to-server view of the headline reaction archive (what MNQ and
+    MES did after each scored story) for the BlackCrown admin. Same shared key
+    as intel-status. Read-only. ?story=<id>&sym=MNQ adds how earlier stories
+    of the same kind moved that market."""
+    import hmac
+    want = os.getenv("INTEL_STATUS_KEY", "")
+    got = request.headers.get("X-Intel-Key", "")
+    if not want or not hmac.compare_digest(want, got):
+        return jsonify({"error": "forbidden"}), 403
+    try:
+        import korvus_archive
+        out = korvus_archive.summary()
+        story = (request.args.get("story") or "")[:80]
+        sym = re.sub(r"[^A-Z]", "", (request.args.get("sym") or "").upper())[:5]
+        if story and sym:
+            out["similar"] = korvus_archive.similar(story, sym)
+    except Exception as e:
+        out = {"enabled": False, "started": False, "error": str(e)[:200], "rows": 0, "kinds": [], "recent": []}
+    out["server_utc"] = dt.datetime.now(dt.timezone.utc).isoformat()
+    return jsonify(out)
+
+
+_proof_cache = {"at": 0.0, "data": None}
+
+
+@app.route("/api/public/record")
+def api_public_record():
+    """PUBLIC, no key: the futures lab's champion record for MNQ and MES, for
+    the Proof page. Only the crowned strategy per market and only what it has
+    done since the crown; simulated, and it says so. Cached for a minute so a
+    busy page costs one read of the book. Readable from any origin: it is the
+    same record that is posted in the open, and it holds nothing private."""
+    now = time.time()
+    if not _proof_cache["data"] or now - _proof_cache["at"] > 60:
+        try:
+            import korvus_proof
+            _proof_cache["data"] = korvus_proof.public_record()
+        except Exception:
+            _proof_cache["data"] = {"simulated": True, "started": False, "markets": [],
+                                    "error": "the record is not available right now"}
+        _proof_cache["at"] = now
+    resp = jsonify(_proof_cache["data"])
+    resp.headers["Access-Control-Allow-Origin"] = "*"
+    resp.headers["Cache-Control"] = "public, max-age=60"
+    return resp
+
+
 @app.route("/api/feed/brief")
 def api_feed_brief():
     """Server-to-server source for the BlackCrown Pre-market Brief video.
@@ -1913,6 +1962,11 @@ def _warm_loop():
                 korvus_lab.tick()
             except Exception as e:
                 print(f"  [warm] lab: {e}")
+            try:                    # what MNQ and MES did after each scored story; reads only, own database
+                import korvus_archive
+                korvus_archive.tick()
+            except Exception as e:
+                print(f"  [warm] archive: {e}")
         _time.sleep(30)                 # quote-universe refresh cadence
 
 def _start_warmer():
