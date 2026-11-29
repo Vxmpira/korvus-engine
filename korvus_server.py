@@ -357,6 +357,43 @@ def api_feed_quote():
     return jsonify({"symbol": sym, "price": q.get("price"), "ts": q.get("ts"), "chg_pct": q.get("chg_pct")})
 
 
+@app.route("/api/feed/tape")
+def api_feed_tape():
+    """Server-to-server futures tape for Karasu, BlackCrown's market terminal.
+
+    Shared key (KARASU_FEED_KEY in .env here, KORVUS_KEY on the Karasu box),
+    sent as X-Karasu-Key. Returns the live CME board and the delayed board side
+    by side so Karasu can make the same split /api/quotes makes here: live for
+    paying accounts, delayed for everyone else. Futures roots only, read from
+    the in-memory Databento snapshot, so a call makes no upstream request and
+    spends none of the Finnhub allowance."""
+    import hmac
+    want = os.getenv("KARASU_FEED_KEY", "")
+    got = request.headers.get("X-Karasu-Key", "")
+    if not want or not hmac.compare_digest(want.encode(), got.encode()):
+        return jsonify({"error": "forbidden"}), 403
+    try:
+        import korvus_quotes as kq
+    except Exception as e:
+        return jsonify({"error": f"quotes module not available: {e.__class__.__name__}"}), 503
+    meta = {"provider": kq.QUOTES_PROVIDER, "delay_min": kq.FREE_DELAY_MIN, "server_ts": round(time.time(), 1)}
+    live, delayed = {}, {}
+    if kq.QUOTES_PROVIDER == "databento":
+        roots = sorted(kq.DATABENTO_FUT)
+        live = kq.get_quotes(roots, force_delayed=False)
+        m = live.pop("_meta", {}) or {}
+        delayed = kq.get_quotes(roots, force_delayed=True)
+        delayed.pop("_meta", None)
+        age = kq._databento_feed_age()
+        meta.update({"futures_session": m.get("futures_session"), "holiday": m.get("holiday"),
+                     "bar_age_s": None if age is None else round(age, 1)})
+    else:
+        meta["note"] = "The futures tape needs QUOTES_PROVIDER=databento."
+    resp = jsonify({"live": live, "delayed": delayed, "meta": meta})
+    resp.headers["Cache-Control"] = "no-store"
+    return resp
+
+
 @app.route("/api/feed/intel-status")
 def api_feed_intel_status():
     """Server-to-server live status of Korvus Intel for the BlackCrown admin's
