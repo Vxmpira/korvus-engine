@@ -38,7 +38,10 @@
 import os
 import re
 import json
+import time
+import hashlib
 import argparse
+import threading
 import datetime as dt
 import xml.etree.ElementTree as ET
 
@@ -78,6 +81,12 @@ _MARKET = re.compile(
     r"russia|iran|border|drug|drugs|pharma)\b", re.I)
 
 
+KEEP_IDS      = 800            # post ids remembered
+TEXT_DAYS     = 14             # the same words are never posted twice inside this window
+_LOCK         = threading.Lock()   # the engine pass and the fast heartbeat both call in
+_SENT_TEXTS   = {}             # text key -> time, for this process; holds even if the file cannot be saved
+
+
 def _load_state():
     try:
         with open(STATE_FILE, "r", encoding="utf-8") as f:
@@ -89,13 +98,52 @@ def _load_state():
     return s
 
 
-def _save_state(s):
-    s["posted"] = s["posted"][-800:]
+def _merge(old, seen):
+    """The saved order, with new ids at the end. The list used to be rebuilt
+    from a set, which has no order, so the trim below dropped ids at random.
+    When it dropped one still in the feed, that post looked new on the next
+    pass and went out again, pass after pass."""
+    had = set(old)
+    return list(old) + [g for g in seen if g not in had]
+
+
+def _save_state(s, keep=()):
+    """Trim the oldest ids, never one in `keep` (the posts in the feed right
+    now), and write the file whole so a crash cannot leave half of it."""
+    keep = set(keep)
+    ids = list(s.get("posted") or [])
+    over = len(ids) - KEEP_IDS
+    if over > 0:
+        out = []
+        for g in ids:
+            if over > 0 and g not in keep:
+                over -= 1
+                continue
+            out.append(g)
+        ids = out
+    s["posted"] = ids
+    cutoff = time.time() - 2 * TEXT_DAYS * 86400
+    s["texts"] = {k: v for k, v in (s.get("texts") or {}).items() if v > cutoff}
     try:
-        with open(STATE_FILE, "w", encoding="utf-8") as f:
+        tmp = STATE_FILE + ".tmp"
+        with open(tmp, "w", encoding="utf-8") as f:
             json.dump(s, f)
+        os.replace(tmp, STATE_FILE)
     except Exception as e:
         print(f"  [truth] could not save state: {e}")
+
+
+def _text_key(text):
+    """One key per wording, whatever id the feed gives it. A post that is
+    deleted and put back, or re-issued by the archive, has a new id and the
+    same words."""
+    flat = re.sub(r"[^a-z0-9]+", " ", (text or "").lower()).strip()
+    return hashlib.sha1(flat.encode("utf-8")).hexdigest()[:20]
+
+
+def _said_already(state, key):
+    cutoff = time.time() - TEXT_DAYS * 86400
+    return (state.get("texts") or {}).get(key, 0) > cutoff or _SENT_TEXTS.get(key, 0) > cutoff
 
 
 _A_TAG = re.compile(r'<a\s[^>]*?href=["\']([^"\']+)["\'][^>]*>(.*?)</a>', re.I | re.S)
@@ -248,6 +296,17 @@ def _decide(text):
 
 
 def post_new_truths(dry_run=False):
+    # two callers share this (the engine pass and the fast heartbeat): one at a
+    # time, and the one that finds it busy simply skips this turn
+    if not _LOCK.acquire(blocking=False):
+        return
+    try:
+        _post_new_truths(dry_run)
+    finally:
+        _LOCK.release()
+
+
+def _post_new_truths(dry_run=False):
     if not WEBHOOK and not dry_run:
         print("  [truth] no TRUTH_DISCORD_WEBHOOK / FOREX_DISCORD_WEBHOOK set, skipping")
         return
@@ -261,21 +320,37 @@ def post_new_truths(dry_run=False):
 
     state = _load_state()
     seen = set(state["posted"])
+    in_feed = [it["guid"] for it in items]
 
     # First run: mark everything already in the feed as seen and post nothing, so
     # we never backfill the archive. Only new posts go out (and get scored) from here.
-    if not state["initialized"] and not dry_run:
+    # A state file from before the wording memory existed is treated the same
+    # way once, so a post that was stuck repeating is not sent one more time.
+    if (not state["initialized"] or "texts" not in state) and not dry_run:
+        first = not state["initialized"]
+        now = time.time()
+        texts = state.setdefault("texts", {})
         for it in items:
             seen.add(it["guid"])
-        state["posted"] = list(seen)
+            if it["text"]:
+                texts[_text_key(it["text"])] = now
+        state["posted"] = _merge(state["posted"], seen)
         state["initialized"] = True
-        _save_state(state)
-        print(f"  [truth] first run: seeded {len(items)} post(s), posting new ones from here")
+        _save_state(state, keep=in_feed)
+        print(f"  [truth] {'first run' if first else 'memory upgraded'}: seeded {len(items)} post(s), posting new ones from here")
         return
 
     fresh = [it for it in reversed(items) if it["guid"] not in seen and it["text"]]
     posted = 0
     for it in fresh:
+        key = _text_key(it["text"])
+        if _said_already(state, key):
+            # the same words under a new id: already on the wire, say nothing
+            if dry_run:
+                print(f"  [truth][dry] repeat, skipped: {it['text'][:80]}")
+            else:
+                seen.add(it["guid"])
+            continue
         should, score = _decide(it["text"])
         if should:
             if dry_run:
@@ -283,14 +358,22 @@ def post_new_truths(dry_run=False):
                 print(f"  [truth][dry] POST {tag}: {it['text'][:80]}")
             elif _send(_build_embed(it, score)):
                 posted += 1
+                now = time.time()
+                _SENT_TEXTS[key] = now
+                state.setdefault("texts", {})[key] = now
+                # written down at once, so a crash later in this pass cannot
+                # forget a post that has already gone out
+                seen.add(it["guid"])
+                state["posted"] = _merge(state["posted"], seen)
+                _save_state(state, keep=in_feed)
         elif dry_run:
             print(f"  [truth][dry] skip: {it['text'][:80]}")
         if not dry_run:
             seen.add(it["guid"])
 
     if not dry_run:
-        state["posted"] = list(seen)
-        _save_state(state)
+        state["posted"] = _merge(state["posted"], seen)
+        _save_state(state, keep=in_feed)
         if posted:
             print(f"  [truth] posted {posted} new mover(s)")
 
@@ -319,11 +402,14 @@ def _seed():
     items = _fetch_items()
     state = _load_state()
     seen = set(state["posted"])
+    texts = state.setdefault("texts", {})
     for it in items:
         seen.add(it["guid"])
-    state["posted"] = list(seen)
+        if it["text"]:
+            texts[_text_key(it["text"])] = time.time()
+    state["posted"] = _merge(state["posted"], seen)
     state["initialized"] = True
-    _save_state(state)
+    _save_state(state, keep=[it["guid"] for it in items])
     print(f"  [truth] seeded {len(items)} post(s), posted nothing")
 
 

@@ -96,8 +96,29 @@ def _load_state():
     return s
 
 
-def _save_state(s):
-    s["posted"] = s["posted"][-500:]        # keep the dedup list from growing forever
+def _merge(old, seen):
+    """The saved order, with new keys at the end. Rebuilding the list from a
+    set (no order) made the trim in _save_state drop keys at random, and a
+    dropped key that was still current posted again on the next pass."""
+    had = set(old)
+    return list(old) + [k for k in seen if k not in had]
+
+
+def _save_state(s, keep=()):
+    # keep the dedup list from growing forever: drop the oldest keys, never
+    # one in `keep` (the events on today's calendar)
+    keep = set(keep)
+    ids = list(s.get("posted") or [])
+    over = len(ids) - 500
+    if over > 0:
+        out = []
+        for k in ids:
+            if over > 0 and k not in keep:
+                over -= 1
+                continue
+            out.append(k)
+        ids = out
+    s["posted"] = ids
     try:
         with open(STATE_FILE, "w", encoding="utf-8") as f:
             json.dump(s, f)
@@ -351,9 +372,9 @@ def post_new_actuals(dry_run=False):
     if not state["initialized"] and not dry_run:
         for e in fresh:
             seen.add(_event_key(e))
-        state["posted"] = list(seen)
+        state["posted"] = _merge(state["posted"], seen)
         state["initialized"] = True
-        _save_state(state)
+        _save_state(state, keep=[_event_key(e) for e in fresh])
         print(f"  [forex-discord] first run: seeded {len(fresh)} released event(s), "
               f"posting new releases from here")
         return
@@ -379,8 +400,8 @@ def post_new_actuals(dry_run=False):
             posted += 1
 
     if not dry_run:
-        state["posted"] = list(seen)
-        _save_state(state)
+        state["posted"] = _merge(state["posted"], seen)
+        _save_state(state, keep=[_event_key(e) for e in fresh])
         print(f"  [forex-discord] posted {posted} new actual(s)")
 
 
@@ -442,9 +463,9 @@ def _seed_only():
     seen  = set(state["posted"])
     for e in fresh:
         seen.add(_event_key(e))
-    state["posted"] = list(seen)
+    state["posted"] = _merge(state["posted"], seen)
     state["initialized"] = True
-    _save_state(state)
+    _save_state(state, keep=[_event_key(e) for e in fresh])
     print(f"  [forex-discord] seeded {len(fresh)} released event(s), posted nothing")
 
 
