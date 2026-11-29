@@ -20,3 +20,7 @@ compass_universe.json.tmp
 
 # shared SEC feed copies (korvus_edgar.fetch_feed)
 .edgar_feed_cache/
+
+# Discord feed memories (what each feed has already posted)
+truth_posted.json
+truth_posted.json.tmp
