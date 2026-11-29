@@ -253,6 +253,12 @@ stats, last 80 events) every few seconds. `GET /api/feed/intel-status` serves it
 `X-Intel-Key: $INTEL_STATUS_KEY`. Set the same random key on both boxes
 (`INTEL_STATUS_KEY` here, `KORVUS_INTEL_KEY` in blackcrown-studio). Test: `python tests/test_intel_status.py`.
 
+**Futures tape for Karasu:** `GET /api/feed/tape` serves the live CME board and the delayed board side by
+side to Karasu's server with header `X-Karasu-Key: $KARASU_FEED_KEY`. Karasu gives the live board to its paid
+accounts and the delayed board to free ones, the same split `/api/quotes` makes here. The route is off until
+the key is set. Set the same random key on both boxes (`KARASU_FEED_KEY` here, `KORVUS_KEY` on the Karasu
+box). It reads the in-memory snapshot, so it costs no upstream request. Test: `python tests/test_feed_tape.py`.
+
 ## What's still ahead
 - **Phase 4:** move the engine + server to your cloud server so it runs 24/7
   without your computer being on.
