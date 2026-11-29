@@ -259,6 +259,14 @@ accounts and the delayed board to free ones, the same split `/api/quotes` makes 
 the key is set. Set the same random key on both boxes (`KARASU_FEED_KEY` here, `KORVUS_KEY` on the Karasu
 box). It reads the in-memory snapshot, so it costs no upstream request. Test: `python tests/test_feed_tape.py`.
 
+**Extra contracts for Karasu:** besides the board's eight roots, the feed carries natural gas, Brent, live
+cattle, feeder cattle and lean hogs (`NG, BZ, LE, GF, HE`) for Karasu's Energy and Livestock desks. They are the
+same dataset and exchanges as the board, are served only through `/api/feed/tape`, and never appear on Korvus's
+own panels. They stream on their own live session with its own reconnect loop, so a problem with one of them
+cannot take the board down, and their settle lookups run separately from the board's. `DATABENTO_EXTRA_ROOTS=`
+(empty) in `.env` switches them off; a comma separated list there replaces them. Each live quote on the tape
+carries `ts`, the time that contract last traded. Test: `python tests/test_extra_roots.py`.
+
 ## What's still ahead
 - **Phase 4:** move the engine + server to your cloud server so it runs 24/7
   without your computer being on.

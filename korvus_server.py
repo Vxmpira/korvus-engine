@@ -366,7 +366,9 @@ def api_feed_tape():
     by side so Karasu can make the same split /api/quotes makes here: live for
     paying accounts, delayed for everyone else. Futures roots only, read from
     the in-memory Databento snapshot, so a call makes no upstream request and
-    spends none of the Finnhub allowance."""
+    spends none of the Finnhub allowance. Besides the board's roots it carries
+    the extra roots streamed for Karasu (DATABENTO_EXTRA_ROOTS), and each live
+    quote has "ts", the time that contract last traded."""
     import hmac
     want = os.getenv("KARASU_FEED_KEY", "")
     got = request.headers.get("X-Karasu-Key", "")
@@ -384,6 +386,21 @@ def api_feed_tape():
         m = live.pop("_meta", {}) or {}
         delayed = kq.get_quotes(roots, force_delayed=True)
         delayed.pop("_meta", None)
+        # The extra roots Karasu asked for (natural gas, Brent, cattle, hogs) and
+        # each contract's own last-traded time. Best-effort: the board above is
+        # already in hand, so nothing here can fail the response.
+        try:
+            import korvus_databento as kd
+            client = kd.get_client(kq.DATABENTO_API_KEY)
+            extra = list(kd.DATABENTO_EXTRA_ROOTS)
+            if extra:
+                live.update(client.get(extra))
+                delayed.update(client.get_delayed(extra, kq.FREE_DELAY_MIN * 60))
+            for r, t in client.last_ts(list(live.keys())).items():
+                if isinstance(live.get(r), dict):
+                    live[r]["ts"] = round(float(t), 1)
+        except Exception as e:
+            meta["extra_error"] = e.__class__.__name__
         age = kq._databento_feed_age()
         meta.update({"futures_session": m.get("futures_session"), "holiday": m.get("holiday"),
                      "bar_age_s": None if age is None else round(age, 1)})
