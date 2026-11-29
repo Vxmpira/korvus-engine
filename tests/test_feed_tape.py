@@ -67,6 +67,53 @@ def test_other_provider_serves_nothing():
         kq.QUOTES_PROVIDER, kq.get_quotes = old
 
 
+class _FakeClient:
+    """Stands in for the Databento client: the extra roots and each contract's last-traded time."""
+    def __init__(self, broken=False):
+        self.broken = broken
+
+    def get(self, roots):
+        if self.broken:
+            raise RuntimeError("extra session down")
+        return {r: v for r, v in {"NG": {"price": 4.523, "chg_pct": 1.2, "high": 4.6, "low": 4.4, "open": 4.45, "prev_close": 4.47}}.items() if r in roots}
+
+    def get_delayed(self, roots, delay_sec):
+        assert delay_sec == kq.FREE_DELAY_MIN * 60, delay_sec
+        return {r: v for r, v in {"LE": {"price": 228.45, "chg_pct": 0.3, "delayed_asof": 1795874400.0}}.items() if r in roots}
+
+    def last_ts(self, roots):
+        return {r: t for r, t in {"MES": 1795875304.44, "NG": 1795875300.0}.items() if r in roots}
+
+
+def test_extra_roots_and_last_traded_times():
+    import korvus_databento as kd
+    os.environ["KARASU_FEED_KEY"] = KEY
+    old = (kq.QUOTES_PROVIDER, kq.get_quotes, kq._databento_feed_age, kd.get_client, kd.DATABENTO_EXTRA_ROOTS)
+    kq.QUOTES_PROVIDER, kq.get_quotes, kq._databento_feed_age = "databento", _fake_quotes([]), lambda: 0.84
+    kd.DATABENTO_EXTRA_ROOTS = ["NG", "BZ", "LE", "GF", "HE"]
+    try:
+        kd.get_client = lambda key="": _FakeClient()
+        d = srv.app.test_client().get("/api/feed/tape", headers={"X-Karasu-Key": KEY}).get_json()
+        assert d["live"]["NG"]["price"] == 4.523 and d["live"]["NG"]["ts"] == 1795875300.0, d["live"]
+        assert d["live"]["MES"]["ts"] == 1795875304.4 and "ts" not in d["live"]["CL"], d["live"]     # only contracts with a bar get a time
+        assert d["delayed"]["LE"]["price"] == 228.45 and d["delayed"]["MES"]["price"] == 6885.0, d["delayed"]
+        assert "extra_error" not in d["meta"]
+        # the extra session being down never costs the board
+        kd.get_client = lambda key="": _FakeClient(broken=True)
+        r = srv.app.test_client().get("/api/feed/tape", headers={"X-Karasu-Key": KEY})
+        d = r.get_json()
+        assert r.status_code == 200 and d["live"]["MES"]["price"] == 6890.25 and "NG" not in d["live"], d
+        assert d["meta"]["extra_error"] == "RuntimeError" and d["meta"]["futures_session"] == "rth", d["meta"]
+        # switched off: the board alone, still with its times
+        kd.DATABENTO_EXTRA_ROOTS = []
+        kd.get_client = lambda key="": _FakeClient()
+        d = srv.app.test_client().get("/api/feed/tape", headers={"X-Karasu-Key": KEY}).get_json()
+        assert sorted(d["live"]) == ["CL", "MES"] and d["live"]["MES"]["ts"] == 1795875304.4, d["live"]
+    finally:
+        kq.QUOTES_PROVIDER, kq.get_quotes, kq._databento_feed_age, kd.get_client, kd.DATABENTO_EXTRA_ROOTS = old
+
+
 if __name__ == "__main__":
-    for n in ("test_key_is_required", "test_live_and_delayed_boards", "test_other_provider_serves_nothing"):
+    for n in ("test_key_is_required", "test_live_and_delayed_boards", "test_other_provider_serves_nothing",
+              "test_extra_roots_and_last_traded_times"):
         globals()[n](); print("ok", n)

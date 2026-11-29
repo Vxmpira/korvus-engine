@@ -94,6 +94,28 @@ DATASET = "GLBX.MDP3"
 # on its VIXY proxy. Everything below is CME/CBOT/NYMEX/COMEX -> one feed.
 DATABENTO_ROOTS = ["MNQ", "MES", "MYM", "M2K", "CL", "GC", "ZN", "6E"]
 
+
+def _extra_roots():
+    """Extra futures roots carried for Karasu (BlackCrown's market terminal):
+    natural gas, Brent, live cattle, feeder cattle and lean hogs by default.
+    Same dataset and the same four exchanges as the board above. They are served
+    only through /api/feed/tape and never appear on Korvus's own panels, and
+    they stream on their OWN live session (see _run_extra), so nothing about
+    them can disturb the board. Set DATABENTO_EXTRA_ROOTS= (empty) in .env to
+    switch them off, or list other roots there, comma separated."""
+    raw = os.getenv("DATABENTO_EXTRA_ROOTS")
+    if raw is None:
+        raw = "NG,BZ,LE,GF,HE"
+    out = []
+    for r in raw.upper().split(","):
+        r = r.strip()
+        if r and r.isalnum() and len(r) <= 4 and r not in DATABENTO_ROOTS and r not in out:
+            out.append(r)
+    return out[:12]
+
+
+DATABENTO_EXTRA_ROOTS = _extra_roots()
+
 # Databento fixed-point price scale (raw ints are price * 1e9) and the sentinel
 # it uses for an undefined price (INT64_MAX). Anything at/above that is "no data".
 _PX_SCALE = 1e-9
@@ -123,9 +145,10 @@ def _root_of(sym: str) -> str:
     wildly wrong change. Match the known root prefix instead so both the live
     continuous symbol and the resolved historical contract map home."""
     head = (sym or "").upper().split(".")[0]
-    if head in DATABENTO_ROOTS:
+    known = DATABENTO_ROOTS + DATABENTO_EXTRA_ROOTS
+    if head in known:
         return head
-    for r in sorted(DATABENTO_ROOTS, key=len, reverse=True):
+    for r in sorted(known, key=len, reverse=True):
         if head.startswith(r):
             return r
     return head
@@ -211,6 +234,9 @@ class DatabentoMD:
         self._running = False
         self._lock = threading.Lock()
         self._live = None
+        # the separate live session that carries the extra roots, and its thread
+        self._live_extra = None
+        self._thread_extra = None
         # root -> {price, chg_pct, high, low, open, prev_close}
         self._quotes = {}
         # instrument_id -> root (filled from SymbolMappingMsg as it streams)
@@ -243,6 +269,8 @@ class DatabentoMD:
         # root -> session label currently accumulated (for O/H/L reset)
         self._sess = {}
         self._roots = list(DATABENTO_ROOTS)
+        # extra roots streamed on their own session for Karasu (never the board)
+        self._extra = list(DATABENTO_EXTRA_ROOTS)
         # wall-clock (epoch) of the most recent bar we received. Drives the
         # "is the market actually trading right now" freshness check: when bars
         # stop arriving (holiday early-close, weekend, maintenance, halt) this
@@ -268,7 +296,7 @@ class DatabentoMD:
             def _clean(d):
                 out = {}
                 for k, v in (d or {}).items():
-                    if k in self._roots and isinstance(v, (int, float)) and v > 0:
+                    if (k in self._roots or k in self._extra) and isinstance(v, (int, float)) and v > 0:
                         out[k] = float(v)
                 return out
             sess_map = blob.get("settle_sess") or {}
@@ -297,7 +325,7 @@ class DatabentoMD:
             self._settle.update(loaded)
             self._sess_settle.update(_clean(blob.get("sess_settle")))
             for k, v in (blob.get("sess") or {}).items():
-                if k in self._roots and isinstance(v, str):
+                if (k in self._roots or k in self._extra) and isinstance(v, str):
                     self._sess[k] = v
             if self._settle:
                 print("  [db] restored prior settle from cache: "
@@ -382,18 +410,22 @@ class DatabentoMD:
         except Exception as e:
             print(f"  [db] prev-close fetch failed (chg vs open instead): {e}")
 
-    def _refresh_prev_for_contracts(self):
+    def _refresh_prev_for_contracts(self, only=None):
         """Wait for the live feed to resolve the front contracts, then re-pull
         the prior settle for those EXACT contracts. Runs once per connection in a
-        daemon thread so it never blocks the stream."""
+        daemon thread so it never blocks the stream. `only` limits the work to
+        one session's roots: the board's by default, the extra roots when their
+        own session asks. Each group is queried on its own, so the extra roots
+        can never change or break the board's baseline queries."""
+        group = list(only) if only else list(self._roots)
         for _ in range(24):                       # up to ~12s for mappings to land
             time.sleep(0.5)
             with self._lock:
-                have = {r: c for r, c in self._root_to_contract.items() if c}
-            if len(have) >= len(self._roots):
+                have = {r: c for r, c in self._root_to_contract.items() if c and r in group}
+            if len(have) >= len(group):
                 break
         with self._lock:
-            contracts = {r: c for r, c in self._root_to_contract.items() if c}
+            contracts = {r: c for r, c in self._root_to_contract.items() if c and r in group}
         if contracts:
             self._fetch_settlement_stats(contracts)          # authoritative official settle
             with self._lock:
@@ -676,7 +708,7 @@ class DatabentoMD:
                 root = _root_of(si)
                 if iid is not None:
                     self._id_to_root[int(iid)] = root
-                if so and root in self._roots:
+                if so and (root in self._roots or root in self._extra):
                     with self._lock:
                         self._root_to_contract[root] = str(so).upper()
                 return
@@ -898,6 +930,67 @@ class DatabentoMD:
             if self._running:
                 time.sleep(5)   # brief backoff, then reconnect
 
+    def _run_extra(self):
+        """A second, separate live session for the extra roots (natural gas,
+        Brent, cattle, hogs: see DATABENTO_EXTRA_ROOTS). It shares _handle and
+        the per-root state with the board's session, but it has its own
+        connection and its own reconnect loop, so a problem with an extra
+        contract can never take the board down. On errors it backs off up to 5
+        minutes instead of hammering the gateway."""
+        fails = 0
+        no_replay = False
+        while self._running and self._extra:
+            if db is None:
+                return
+            try:
+                live = db.Live(key=self._key)
+                self._live_extra = live
+                syms = [_cont(r) for r in self._extra]
+                # same replay rule as the board: never before today 00:00 UTC
+                starts = [None]
+                if not no_replay:
+                    now = dt.datetime.now(dt.timezone.utc)
+                    day0 = now.replace(hour=0, minute=0, second=0, microsecond=0)
+                    starts = [max(_session_open_utc(), day0).isoformat(), None]
+                subscribed = False
+                for st in starts:
+                    try:
+                        kw = dict(dataset=DATASET, schema="ohlcv-1m",
+                                  stype_in="continuous", symbols=syms)
+                        if st:
+                            kw["start"] = st
+                        live.subscribe(**kw)
+                        subscribed = True
+                        break
+                    except Exception as e_sub:
+                        print(f"  [db] extra roots: subscribe start={st or 'now'} rejected ({e_sub})")
+                if not subscribed:
+                    raise RuntimeError("all ohlcv-1m subscribe attempts failed")
+                if DATABENTO_SCHEMA == "ohlcv-1s":
+                    try:
+                        live.subscribe(dataset=DATASET, schema="ohlcv-1s",
+                                       stype_in="continuous", symbols=syms)
+                    except Exception as e_1s:
+                        print(f"  [db] extra roots: ohlcv-1s subscribe failed ({e_1s}) - staying on 1m bars")
+                live.add_callback(self._handle)
+                print(f"  [db] extra roots live: {DATASET} {DATABENTO_SCHEMA} {syms} (own session)")
+                live.start()
+                threading.Thread(target=self._refresh_prev_for_contracts,
+                                 args=(list(self._extra),), daemon=True).start()
+                live.block_for_close()
+                fails = 0
+                no_replay = False
+            except Exception as e:
+                fails += 1
+                print(f"  [db] extra roots stream error: {e}")
+                if fails >= 3 and not no_replay:
+                    no_replay = True
+                    print("  [db] extra roots: repeated errors -> live-from-now")
+            finally:
+                self._live_extra = None
+            if self._running:
+                time.sleep(min(300, 5 * (2 ** min(fails, 6))))
+
     # ---- public API --------------------------------------------------------
     def start(self, roots=None):
         """Begin streaming (idempotent: the socket starts only once)."""
@@ -915,14 +1008,18 @@ class DatabentoMD:
             self._running = True
         self._thread = threading.Thread(target=self._run, daemon=True)
         self._thread.start()
+        if self._extra:
+            self._thread_extra = threading.Thread(target=self._run_extra, daemon=True)
+            self._thread_extra.start()
 
     def stop(self):
         self._running = False
-        if self._live is not None:
-            try:
-                self._live.stop()
-            except Exception:
-                pass
+        for live in (self._live, self._live_extra):
+            if live is not None:
+                try:
+                    live.stop()
+                except Exception:
+                    pass
 
     def status(self) -> dict:
         """Operator telemetry for the admin console: is the licensed stream
@@ -955,6 +1052,19 @@ class DatabentoMD:
             for r in roots:
                 if r in self._quotes:
                     out[r] = dict(self._quotes[r])
+        return out
+
+    def last_ts(self, roots) -> dict:
+        """Epoch time of each root's newest bar, {root: ts}. Bars exist only for
+        intervals that traded, so this is when the contract last traded: the
+        honest per-contract freshness stamp (cattle and hogs keep much shorter
+        hours than the index futures, so one feed-wide age cannot label them)."""
+        out = {}
+        with self._lock:
+            for r in roots:
+                tape = self._hist.get(r)
+                if tape:
+                    out[r] = tape[-1][0]
         return out
 
     def series(self, roots, seconds: float = 3600.0) -> dict:
