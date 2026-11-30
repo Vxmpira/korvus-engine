@@ -1,0 +1,324 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Limit Down in ES and NQ Futures: Price Limits Explained</title>
+<meta name="description" content="What limit down means for ES, NQ, MES and MNQ futures: the 7, 13 and 20 percent levels, the overnight 7 percent band, and what happens at each. Education only.">
+<link rel="canonical" href="https://korvus.industries/p/futures-limit-down-explained">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+:root{--bg:#07070b;--ink:#e9e7ef;--mute:#9b98a8;--pink:#ff2d8f;--line:rgba(255,255,255,.09);--card:#101018}
+html,body{background:var(--bg);color:var(--ink);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;line-height:1.6;min-height:100%}
+body{position:relative;overflow-x:hidden}
+body::before{content:"";position:fixed;inset:0;z-index:-2;background:radial-gradient(900px 500px at 12% -5%,rgba(255,45,143,.16),transparent 60%),radial-gradient(800px 480px at 95% 10%,rgba(120,80,255,.14),transparent 60%),radial-gradient(700px 500px at 50% 110%,rgba(0,190,220,.10),transparent 60%)}
+body::after{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;background-image:linear-gradient(rgba(255,255,255,.015) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.015) 1px,transparent 1px);background-size:56px 56px;-webkit-mask-image:radial-gradient(ellipse at center,#000 40%,transparent 90%);mask-image:radial-gradient(ellipse at center,#000 40%,transparent 90%)}
+.vignette{position:fixed;inset:0;z-index:-1;pointer-events:none;background:radial-gradient(ellipse at center,transparent 55%,rgba(0,0,0,.65) 100%)}
+.wrap{max-width:1060px;margin:0 auto;padding:0 20px}
+header{display:flex;align-items:center;gap:12px;padding:22px 0;border-bottom:1px solid var(--line)}
+.brand{display:flex;align-items:center;gap:12px;color:var(--ink);text-decoration:none;font-weight:700;letter-spacing:.04em}
+.brand span{font-size:clamp(15px,2.4vw,18px)}
+.brand small{display:block;font-weight:400;color:var(--mute);font-size:12px;letter-spacing:.02em}
+nav{margin-left:auto;display:flex;gap:16px;flex-wrap:wrap}
+nav a{color:var(--mute);text-decoration:none;font-size:14px}
+nav a:hover{color:var(--ink)}
+.hero{padding:56px 0 28px}
+.eyebrow{color:var(--pink);font-size:13px;letter-spacing:.14em;text-transform:uppercase;font-weight:600}
+h1{font-size:clamp(28px,5.2vw,46px);line-height:1.12;margin:12px 0 16px;letter-spacing:-.01em}
+h2{font-size:clamp(21px,3.2vw,29px);margin:44px 0 12px;line-height:1.2}
+h3{font-size:clamp(17px,2.4vw,20px);margin:24px 0 8px}
+.lede{font-size:clamp(16px,2vw,18px);color:var(--mute);max-width:70ch}
+.prose{max-width:72ch}
+.prose p{margin:0 0 16px;color:#d6d3df}
+.prose ul,.prose ol{margin:0 0 16px 22px;color:#d6d3df}
+.prose li{margin-bottom:6px}
+.chips{display:flex;flex-wrap:wrap;gap:10px;margin:20px 0 8px}
+.chip{border:1px solid var(--line);background:var(--card);border-radius:999px;padding:6px 14px;font-size:13px;color:var(--mute)}
+.chip b{color:var(--ink);font-weight:600}
+.formula{background:var(--card);border:1px solid var(--line);border-left:3px solid var(--pink);border-radius:10px;padding:18px 20px;margin:20px 0;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:clamp(14px,2vw,16px);color:var(--ink);overflow-x:auto}
+.formula small{display:block;color:var(--mute);font-family:system-ui,sans-serif;margin-top:8px;font-size:13px}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:clamp(16px,3vw,26px);margin:24px 0}
+.tag{display:inline-block;font-size:12px;color:var(--pink);border:1px solid rgba(255,45,143,.45);border-radius:6px;padding:2px 8px;letter-spacing:.06em;text-transform:uppercase;margin-bottom:12px}
+.table-wrap{width:100%;overflow-x:auto;border-radius:10px;border:1px solid var(--line)}
+table{width:100%;border-collapse:collapse;font-size:clamp(13px,1.8vw,15px);min-width:520px}
+th,td{padding:12px 14px;text-align:left;border-bottom:1px solid var(--line)}
+th{background:rgba(255,255,255,.03);color:var(--mute);font-weight:600;font-size:13px;letter-spacing:.03em}
+td.num{font-variant-numeric:tabular-nums;color:var(--ink)}
+tr:last-child td{border-bottom:0}
+.caption{font-size:13px;color:var(--mute);margin-top:10px}
+.grid{display:grid;grid-template-columns:repeat(2,1fr);gap:16px;margin:20px 0}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:18px}
+.card h3{margin-top:0}
+.card p{color:var(--mute);font-size:15px}
+.bar-viz{display:flex;align-items:flex-end;gap:10px;height:120px;margin:14px 0 6px}
+.bar-viz div{flex:1;background:linear-gradient(180deg,var(--pink),rgba(255,45,143,.2));border-radius:6px 6px 0 0}
+.related{margin:48px 0 0;padding:24px;border:1px solid var(--line);border-radius:14px;background:var(--card)}
+.related ul{list-style:none;display:grid;grid-template-columns:repeat(2,1fr);gap:10px 16px}
+.related a{color:var(--ink);text-decoration:none;border-bottom:1px dashed rgba(255,45,143,.5)}
+.related a:hover{color:var(--pink)}
+.cta{margin:40px 0 20px;padding:28px;border-radius:16px;border:1px solid rgba(255,45,143,.35);background:linear-gradient(135deg,rgba(255,45,143,.12),rgba(120,80,255,.08))}
+.cta p{color:#d6d3df;max-width:66ch}
+.btn{display:inline-block;margin-top:8px;background:var(--pink);color:#0a0a10;font-weight:700;text-decoration:none;padding:12px 22px;border-radius:10px}
+.disclaimer{font-size:13px;color:var(--mute);margin:24px 0 8px;max-width:72ch}
+footer{border-top:1px solid var(--line);margin-top:40px;padding:24px 0 36px;color:var(--mute);font-size:13px}
+footer a{color:var(--mute)}
+@media (max-width:700px){
+  .grid,.related ul{grid-template-columns:1fr}
+  nav{margin-left:0;width:100%}
+  header{flex-wrap:wrap}
+  .hero{padding-top:36px}
+}
+
+/* atmosphere: glows, grid, vignette; owner law, pure css, nothing animated */
+body{position:relative;z-index:0}
+body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;background:
+ radial-gradient(60% 45% at 50% -10%, rgba(232,199,127,.08), transparent 70%),
+ radial-gradient(45% 40% at 88% 88%, rgba(255,45,149,.06), transparent 70%),
+ repeating-linear-gradient(0deg, rgba(255,255,255,.015) 0 1px, transparent 1px 56px),
+ repeating-linear-gradient(90deg, rgba(255,255,255,.015) 0 1px, transparent 1px 56px),
+ radial-gradient(130% 95% at 50% 35%, transparent 55%, rgba(0,0,0,.55) 100%)}
+
+/* tables never bleed the viewport: they scroll inside their own rail */
+.tablewrap{overflow-x:auto;-webkit-overflow-scrolling:touch;margin:1.1rem 0;max-width:100%}
+.tablewrap table{width:100%;min-width:540px;border-collapse:collapse}
+</style>
+</head>
+<body>
+<div class="vignette" aria-hidden="true"></div>
+<div class="wrap">
+<header>
+  <a class="brand" href="/">
+    <svg width="36" height="33" viewBox="0 0 36 33" fill="none" stroke="#ff2d8f" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">
+      <path d="M5 26 L3 10 L12 17 L18 6 L24 17 L33 10 L31 26 Z"/>
+      <line x1="6" y1="30" x2="30" y2="30"/>
+      <circle cx="18" cy="4" r="1.6" fill="#ff2d8f"/>
+    </svg>
+    <span>KORVUS<small>Market intelligence, 24/7</small></span>
+  </a>
+  <nav aria-label="Primary">
+    <a href="/">Home</a>
+    <a href="/lodestone">LodeStone</a>
+    <a href="/login">Log in</a>
+    <a href="/signup">Free account</a>
+  </nav>
+</header>
+
+<section class="hero">
+  <div class="eyebrow">Beginner guide</div>
+  <h1>Limit Down in ES and NQ Futures: What Actually Happens</h1>
+  <p class="lede">"Futures are limit down" shows up in headlines on the worst nights, usually with no explanation. This guide lays out the price limits CME Group applies to U.S. index futures, which ones apply at which hour, and what each one does to trading in ES, NQ, MES and MNQ.</p>
+  <div class="chips">
+    <span class="chip"><b>Level:</b> Beginner</span>
+    <span class="chip"><b>Read time:</b> about 8 minutes</span>
+    <span class="chip"><b>Covers:</b> ES, NQ, MES, MNQ</span>
+    <span class="chip"><b>Times:</b> Eastern</span>
+  </div>
+</section>
+
+<article class="prose">
+
+<h2>The short answer</h2>
+<p>A price limit is the furthest a futures contract is allowed to trade from a reference price set the previous trading day. "Limit down" means the contract has fallen to that boundary. What happens next depends on the clock:</p>
+<ul>
+  <li><strong>Overnight</strong>, the limit is 7 percent in either direction. The market does not close when it gets there. It stays open, but it cannot trade beyond the limit.</li>
+  <li><strong>During the U.S. stock session</strong>, there are three downside levels at 7, 13 and 20 percent. The first two can pause trading. The third ends it for the day.</li>
+  <li><strong>During the U.S. stock session there is no upside limit.</strong> CME states that equity price limits are downside limits during U.S. trading hours.</li>
+</ul>
+<p>This page is education only. It explains exchange mechanics. It does not tell you what to trade or what a market will do.</p>
+
+<h2>Where the limit is measured from</h2>
+<p>Many explainers say limits are measured from the prior settlement price. CME's own FAQ describes something more specific for equity index futures: the reference price is the previous trading day's volume weighted average price of the lead month contract, taken over the 30 seconds from 3:59:30 to 4:00:00 p.m. Eastern (2:59:30 to 3:00:00 p.m. Central). Each index uses its own lead month contract, so the Nasdaq-100 limits come from NQ and the S&amp;P 500 limits come from ES.</p>
+<p>You never have to compute the levels yourself. CME publishes the day's limit prices for each contract on its Price Limits page, and that page is the authority when a level matters.</p>
+
+<h2>The trading day, split into four windows</h2>
+<p>The rule changes four times across the Globex day. The figure and table below show the same thing two ways.</p>
+
+<div class="panel">
+  <span class="tag">Figure</span>
+  <h3 style="margin-top:4px">Which limit applies when (Eastern time)</h3>
+  <div class="tablewrap"><svg viewBox="0 0 960 190" width="100%" role="img" aria-label="Timeline of the futures trading day showing the overnight 7 percent band, the three downside levels in the stock session, the 20 percent only window, and the after close 7 percent band" style="display:block;margin-top:10px;min-width:680px">
+    <rect x="10" y="50" width="590" height="56" rx="8" fill="rgba(120,80,255,.22)" stroke="rgba(255,255,255,.18)"/>
+    <rect x="604" y="50" width="226" height="56" rx="8" fill="rgba(255,45,143,.30)" stroke="#ff2d8f"/>
+    <rect x="834" y="50" width="34" height="56" rx="6" fill="rgba(232,199,127,.30)" stroke="#e8c77f"/>
+    <rect x="872" y="50" width="38" height="56" rx="6" fill="rgba(120,80,255,.22)" stroke="rgba(255,255,255,.18)"/>
+    <rect x="914" y="50" width="36" height="56" rx="6" fill="none" stroke="rgba(255,255,255,.18)" stroke-dasharray="4 4"/>
+    <text x="305" y="74" text-anchor="middle" fill="#e9e7ef" font-size="17" font-weight="700" font-family="system-ui,sans-serif">Overnight</text>
+    <text x="305" y="96" text-anchor="middle" fill="#9b98a8" font-size="15" font-family="system-ui,sans-serif">7% up or down, no halt at the limit</text>
+    <text x="717" y="74" text-anchor="middle" fill="#e9e7ef" font-size="17" font-weight="700" font-family="system-ui,sans-serif">Stock session</text>
+    <text x="717" y="96" text-anchor="middle" fill="#e9e7ef" font-size="15" font-family="system-ui,sans-serif">7 / 13 / 20% down only</text>
+    <text x="851" y="84" text-anchor="middle" fill="#e9e7ef" font-size="14" font-weight="700" font-family="system-ui,sans-serif">A</text>
+    <text x="891" y="84" text-anchor="middle" fill="#e9e7ef" font-size="14" font-weight="700" font-family="system-ui,sans-serif">B</text>
+    <text x="932" y="84" text-anchor="middle" fill="#9b98a8" font-size="14" font-family="system-ui,sans-serif">C</text>
+    <g fill="#9b98a8" font-size="14" font-family="system-ui,sans-serif">
+      <text x="10" y="130">6:00 pm</text>
+      <text x="604" y="130" text-anchor="middle">9:30 am</text>
+      <text x="826" y="130" text-anchor="end">3:25 pm</text>
+      <text x="950" y="130" text-anchor="end">6:00 pm</text>
+    </g>
+    <g fill="#9b98a8" font-size="14" font-family="system-ui,sans-serif">
+      <text x="10" y="164">A: 3:25 to 4:00 pm, only the 20% level</text>
+      <text x="360" y="164">B: 4:00 to 5:00 pm, 7% band from 4:00</text>
+      <text x="700" y="164">C: 5:00 to 6:00 pm, closed</text>
+    </g>
+    <text x="10" y="30" fill="#ff2d8f" font-size="13" letter-spacing="1.5" font-family="system-ui,sans-serif">ONE GLOBEX DAY, NOT TO EXACT SCALE</text>
+  </svg></div>
+  <p class="caption">Drawn from CME Group's price limit FAQs. CME states these windows in Central time; Eastern times here are those figures plus one hour.</p>
+</div>
+
+<div class="panel">
+  <span class="tag">Reference</span>
+  <h3 style="margin-top:4px">Price limit windows for U.S. index futures</h3>
+  <div class="table-wrap">
+  <div class="tablewrap"><table>
+    <thead>
+      <tr>
+        <th>Window (ET)</th>
+        <th>Downside</th>
+        <th>Upside</th>
+        <th>At the limit</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td>6:00 pm to 9:30 am</td>
+        <td class="num">7%</td>
+        <td class="num">7%</td>
+        <td>Stays open, cannot trade beyond the limit</td>
+      </tr>
+      <tr>
+        <td>9:30 am to 3:25 pm</td>
+        <td class="num">7%, 13%, 20%</td>
+        <td>None</td>
+        <td>Pause at 7% and 13%, then the next level opens. 20% ends the day</td>
+      </tr>
+      <tr>
+        <td>3:25 pm to 4:00 pm</td>
+        <td class="num">20% only</td>
+        <td>None</td>
+        <td>The 7% and 13% levels no longer apply</td>
+      </tr>
+      <tr>
+        <td>4:00 pm to 5:00 pm</td>
+        <td class="num">7% from the 4:00 pm price</td>
+        <td class="num">7% from the 4:00 pm price</td>
+        <td>The downside band cannot go below the day's 20% limit</td>
+      </tr>
+    </tbody>
+  </table></div>
+  </div>
+  <p class="caption">Source: CME Group price limit FAQs for U.S. equity index futures. The exchange can revise these rules, so confirm the current rules and the day's levels on CME's Price Limits page before relying on them.</p>
+</div>
+
+<h2>Overnight: limit down is a wall, not a closed door</h2>
+<p>This is the case a futures trader is most likely to meet, because the overnight window runs from 6:00 p.m. to 9:30 a.m. Eastern, most of the clock. In that window ES, NQ, MES and MNQ have a hard limit 7 percent above and 7 percent below the reference price.</p>
+<p>The detail most explainers skip: reaching that limit does not halt the market. In CME's words, the contracts "remain open but can only trade up to those price limits." Trades can still happen at the limit price or back inside the band. What cannot happen is a trade beyond it. In practice that means a trader who wants to sell at limit down needs a buyer willing to pay the limit price, and there may not be one.</p>
+<p>There is a second, smaller brake overnight. CME's FAQ describes a dynamic circuit breaker: if a contract moves more than 3.5 percent in either direction within an hour, trading pauses for two minutes. That one can trip well before the 7 percent wall is in sight.</p>
+
+<h2>The stock session: three levels, tied to the cash market</h2>
+<p>From 9:30 a.m. to 3:25 p.m. Eastern the upside limit is gone and the downside has three steps: 7, 13 and 20 percent below the reference price.</p>
+<p>These steps line up with the market-wide circuit breakers in the stock market itself, which key off the S&amp;P 500 cash index under NYSE Rule 7.12. CME's FAQs describe it this way:</p>
+<ul>
+  <li><strong>7 percent or 13 percent decline in the S&amp;P 500 before 3:25 p.m.</strong> Trading halts in the cash market and in all U.S. equity index futures and options. Futures resume 10 minutes after the halt began, with the limit expanded to the next level.</li>
+  <li><strong>20 percent decline.</strong> Trading ends for the rest of the day. CME's S&amp;P 500 FAQ says futures resume at 6:00 p.m. Eastern (5:00 p.m. Central) for the next trading day.</li>
+  <li><strong>After 3:25 p.m.</strong> Only the 20 percent level applies. A 7 or 13 percent decline late in the day does not trigger a halt.</li>
+</ul>
+<p>Nasdaq-100 futures have one more wrinkle. NQ and MNQ measure their limits from their own reference price, so NQ can reach its own 7 percent level while the S&amp;P 500 has not. For that case CME describes a two minute monitoring period. If the limit condition persists, a two minute halt follows and the limit expands to the next level. If it does not persist, trading simply continues with the expanded limit.</p>
+
+<h2>What 7 percent means in dollars on a micro</h2>
+<p>Percentages hide the size of these moves. The panel below converts a 7 percent move into points and dollars for one micro contract, using round example prices and the fixed point values of $2 for MNQ and $5 for MES.</p>
+
+<div class="panel">
+  <span class="tag">Illustration</span>
+  <h3 style="margin-top:4px">A 7 percent move, one contract, example prices</h3>
+  <div class="table-wrap">
+  <div class="tablewrap"><table>
+    <thead>
+      <tr>
+        <th>Contract</th>
+        <th>Example reference price</th>
+        <th>7% in points</th>
+        <th>Point value</th>
+        <th>Dollar move</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td>MNQ</td>
+        <td class="num">20,000</td>
+        <td class="num">1,400</td>
+        <td class="num">$2.00</td>
+        <td class="num">$2,800</td>
+      </tr>
+      <tr>
+        <td>MES</td>
+        <td class="num">6,000</td>
+        <td class="num">420</td>
+        <td class="num">$5.00</td>
+        <td class="num">$2,100</td>
+      </tr>
+    </tbody>
+  </table></div>
+  </div>
+  <p class="caption">Illustration. The reference prices are round numbers chosen for easy math, not market data. Real limit prices are published by CME each day. Figures are per contract and exclude commissions, fees and slippage.</p>
+</div>
+
+<p>The arithmetic is the same as in the <a href="/p/futures-tick-value-explained">tick value guide</a>: points moved times point value. The takeaway is scale. At these example prices, a move to the first limit is measured in thousands of dollars per micro contract, which is a lot of a small account.</p>
+
+<h2>Four things beginners get wrong</h2>
+<div class="grid">
+  <div class="card">
+    <h3>"Limit down means trading stopped"</h3>
+    <p>Overnight it does not. The market stays open at or inside the 7 percent band.</p>
+  </div>
+  <div class="card">
+    <h3>"There is a limit up during the day"</h3>
+    <p>Not from 9:30 a.m. to 4:00 p.m. Eastern. The upside limit exists overnight and in the hour after the cash close.</p>
+  </div>
+  <div class="card">
+    <h3>"A limit protects my position"</h3>
+    <p>A limit caps where the contract can trade. It does not promise that your order fills, and it does not cap a loss the way a filled stop would.</p>
+  </div>
+  <div class="card">
+    <h3>"The limit is my broker's rule"</h3>
+    <p>Price limits are exchange rules. Brokers and prop firms can add their own on top.</p>
+  </div>
+</div>
+
+<h2>If you trade a prop evaluation</h2>
+<p>Funded account programs can set rules that are stricter than the exchange. Topstep, for example, publishes a rule called "Staying Outside the 2% Price Limit Zone" and says it applies to all of its account types. Rules like this differ from firm to firm and change over time, so read your own firm's help center instead of assuming the exchange limit is the only line that matters.</p>
+
+<h2>What to check when limits come into view</h2>
+<ul>
+  <li><strong>The day's actual levels.</strong> CME's Price Limits page lists them per contract.</li>
+  <li><strong>The clock.</strong> The same price can sit under a different rule at 9:29 a.m. and 9:31 a.m. Eastern. The <a href="/p/es-trading-hours-explained">trading hours guide</a> and the <a href="/p/overnight-futures-session">overnight session guide</a> cover the session boundaries.</li>
+  <li><strong>The cause.</strong> The first question is what the market is reacting to, and whether a scheduled release is still ahead. The <a href="/p/economic-calendar-futures">economic calendar guide</a> covers the scheduled side.</li>
+  <li><strong>Your margin.</strong> A price limit says nothing about what your broker requires to hold a position. See the <a href="/p/futures-margin-explained">margin guide</a> for how margin works.</li>
+</ul>
+
+</article>
+
+<section class="related" aria-labelledby="related-title">
+  <h2 id="related-title" style="margin-top:0">Related guides</h2>
+  <ul>
+    <li><a href="/p/overnight-futures-session">The overnight futures session</a></li>
+    <li><a href="/p/es-trading-hours-explained">ES trading hours explained</a></li>
+    <li><a href="/p/what-moves-es-futures">What moves ES futures</a></li>
+    <li><a href="/p/futures-margin-explained">Futures margin explained</a></li>
+    <li><a href="/p/futures-tick-value-explained">Tick value and point value</a></li>
+  </ul>
+</section>
+
+<section class="cta" aria-labelledby="cta-title">
+  <h2 id="cta-title" style="margin-top:0">See what the market is reacting to, around the clock</h2>
+  <p>Korvus runs a 24/7 market intelligence terminal for index futures traders. A free Observer account includes the scored news feed, with impact and direction on each item, so you can see what the market is reacting to while you learn how it works. No cost and no card. Judge the output yourself.</p>
+  <a class="btn" href="/signup">Create a free Observer account</a>
+</section>
+
+<p class="disclaimer">Education only. Nothing on this page is trading advice, a recommendation to buy or sell any instrument, or a promise of any profit or result. Futures trading involves substantial risk of loss and is not suitable for everyone. Price limit rules are set by the exchange and can change; confirm current rules and levels with CME Group and your broker. Figures are per contract and exclude commissions, fees and slippage.</p>
+
+<footer>
+  <p>&copy; BlackCrownVxJ LLC. <a href="/legal">Legal</a> &middot; <a href="/">korvus.industries</a></p>
+</footer>
+</div>
+</body>
+</html>
