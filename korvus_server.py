@@ -368,7 +368,8 @@ def api_feed_tape():
     the in-memory Databento snapshot, so a call makes no upstream request and
     spends none of the Finnhub allowance. Besides the board's roots it carries
     the extra roots streamed for Karasu (DATABENTO_EXTRA_ROOTS), and each live
-    quote has "ts", the time that contract last traded."""
+    quote has "ts", the time that contract last traded. A root with no trade
+    yet this session carries its last settlement with "closed": true."""
     import hmac
     want = os.getenv("KARASU_FEED_KEY", "")
     got = request.headers.get("X-Karasu-Key", "")
@@ -399,6 +400,16 @@ def api_feed_tape():
             for r, t in client.last_ts(list(live.keys())).items():
                 if isinstance(live.get(r), dict):
                     live[r]["ts"] = round(float(t), 1)
+            # A contract that has not traded yet this session (cattle and hogs
+            # overnight) has no quote. Hand Karasu its last settlement instead,
+            # marked closed on both boards, so the gap reads as a closed market
+            # with its last price and never as a live one.
+            carry = getattr(client, "prior", None)
+            for r, p in (carry(sorted(set(roots) | set(extra))) if carry else {}).items():
+                q = {"price": p["price"], "closed": True, "basis": p.get("basis"), "session": p.get("session")}
+                for board in (live, delayed):
+                    if not (isinstance(board.get(r), dict) and board[r].get("price")):
+                        board[r] = dict(q)
         except Exception as e:
             meta["extra_error"] = e.__class__.__name__
         age = kq._databento_feed_age()
