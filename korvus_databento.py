@@ -1054,6 +1054,28 @@ class DatabentoMD:
                     out[r] = dict(self._quotes[r])
         return out
 
+    def prior(self, roots) -> dict:
+        """The last settled price of each root that has NOT traded yet this
+        session: {root: {price, basis, session}}. Cattle and hogs trade a short
+        day session, so overnight their board is empty; Karasu shows this in
+        its place, marked as a closed market and never as a live price. basis
+        is "settle" for the official settlement (session = that trading day)
+        or "close" for the lagging daily close used when no settlement is in
+        hand."""
+        out = {}
+        with self._lock:
+            for r in roots:
+                q = self._quotes.get(r)
+                if q and q.get("price"):
+                    continue
+                settle = self._settle.get(r)
+                price = settle or self._prev_close.get(r)
+                if not price:
+                    continue
+                out[r] = {"price": price, "basis": "settle" if settle else "close",
+                          "session": self._settle_sess.get(r) if settle else None}
+        return out
+
     def last_ts(self, roots) -> dict:
         """Epoch time of each root's newest bar, {root: ts}. Bars exist only for
         intervals that traded, so this is when the contract last traded: the

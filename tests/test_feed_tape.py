@@ -84,6 +84,11 @@ class _FakeClient:
     def last_ts(self, roots):
         return {r: t for r, t in {"MES": 1795875304.44, "NG": 1795875300.0}.items() if r in roots}
 
+    def prior(self, roots):
+        # hogs and feeder cattle have not traded this session; NG has, so it must never be carried
+        return {r: v for r, v in {"HE": {"price": 57.375, "basis": "settle", "session": "2026-11-27"}, "GF": {"price": 328.925, "basis": "close", "session": None},
+                                  "NG": {"price": 1.0, "basis": "settle", "session": "2026-11-27"}, "LE": {"price": 227.0, "basis": "settle", "session": "2026-11-27"}}.items() if r in roots}
+
 
 def test_extra_roots_and_last_traded_times():
     import korvus_databento as kd
@@ -98,6 +103,11 @@ def test_extra_roots_and_last_traded_times():
         assert d["live"]["MES"]["ts"] == 1795875304.4 and "ts" not in d["live"]["CL"], d["live"]     # only contracts with a bar get a time
         assert d["delayed"]["LE"]["price"] == 228.45 and d["delayed"]["MES"]["price"] == 6885.0, d["delayed"]
         assert "extra_error" not in d["meta"]
+        # a contract with no trade yet this session carries its last settlement, marked closed, on both boards
+        assert d["live"]["HE"] == {"price": 57.375, "closed": True, "basis": "settle", "session": "2026-11-27"}, d["live"]
+        assert d["delayed"]["HE"]["closed"] is True and d["live"]["GF"]["basis"] == "close" and d["live"]["GF"]["session"] is None
+        assert "closed" not in d["live"]["NG"] and d["live"]["NG"]["price"] == 4.523, "a contract that is trading is never overwritten"
+        assert d["live"]["LE"]["closed"] is True and "closed" not in d["delayed"]["LE"] and d["delayed"]["LE"]["price"] == 228.45, "each board is filled on its own"
         # the extra session being down never costs the board
         kd.get_client = lambda key="": _FakeClient(broken=True)
         r = srv.app.test_client().get("/api/feed/tape", headers={"X-Karasu-Key": KEY})
@@ -117,3 +127,21 @@ if __name__ == "__main__":
     for n in ("test_key_is_required", "test_live_and_delayed_boards", "test_other_provider_serves_nothing",
               "test_extra_roots_and_last_traded_times"):
         globals()[n](); print("ok", n)
+
+
+def test_prior_only_for_roots_that_have_not_traded():
+    """The carry is the last settlement, and only for a root with no quote this session."""
+    import threading
+    import korvus_databento as kd
+    c = kd.DatabentoMD.__new__(kd.DatabentoMD)
+    c._lock = threading.Lock()
+    c._quotes = {"NG": {"price": 4.52}, "ZC": {"price": None}}
+    c._settle = {"NG": 4.47, "HE": 57.375, "ZC": 450.0}
+    c._settle_sess = {"HE": "2026-11-27", "ZC": "2026-11-27", "NG": "2026-11-27"}
+    c._prev_close = {"GF": 328.925, "HE": 57.0}
+    out = c.prior(["NG", "HE", "GF", "ZC", "LE"])
+    assert "NG" not in out, "a root that is trading is never carried"
+    assert out["HE"] == {"price": 57.375, "basis": "settle", "session": "2026-11-27"}, out
+    assert out["GF"] == {"price": 328.925, "basis": "close", "session": None}, out
+    assert out["ZC"]["price"] == 450.0, "a quote with no price yet counts as not traded"
+    assert "LE" not in out, "nothing known means nothing carried"
