@@ -1,0 +1,399 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Can You Trade News in a Futures Prop Evaluation?</title>
+<meta name="description" content="Prop firm news trading rules explained for MNQ and MES traders: which accounts, which releases, how wide the window, with four firms' published rules.">
+<link rel="canonical" href="https://korvus.industries/p/prop-firm-news-trading-rules">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+:root{--bg:#07070b;--ink:#e9e7ef;--mute:#9b98a8;--pink:#ff2d8f;--line:rgba(255,255,255,.09);--card:#101018}
+html,body{background:var(--bg);color:var(--ink);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;line-height:1.6;min-height:100%}
+body{position:relative;overflow-x:hidden}
+body::before{content:"";position:fixed;inset:0;z-index:-2;background:radial-gradient(900px 500px at 12% -5%,rgba(255,45,143,.16),transparent 60%),radial-gradient(800px 480px at 95% 10%,rgba(120,80,255,.14),transparent 60%),radial-gradient(700px 500px at 50% 110%,rgba(0,190,220,.10),transparent 60%)}
+body::after{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;background-image:linear-gradient(rgba(255,255,255,.015) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.015) 1px,transparent 1px);background-size:56px 56px;-webkit-mask-image:radial-gradient(ellipse at center,#000 40%,transparent 90%);mask-image:radial-gradient(ellipse at center,#000 40%,transparent 90%)}
+.vignette{position:fixed;inset:0;z-index:-1;pointer-events:none;background:radial-gradient(ellipse at center,transparent 55%,rgba(0,0,0,.65) 100%)}
+.wrap{max-width:1060px;margin:0 auto;padding:0 20px}
+header{display:flex;align-items:center;gap:12px;padding:22px 0;border-bottom:1px solid var(--line)}
+.brand{display:flex;align-items:center;gap:12px;color:var(--ink);text-decoration:none;font-weight:700;letter-spacing:.04em}
+.brand span{font-size:clamp(15px,2.4vw,18px)}
+.brand small{display:block;font-weight:400;color:var(--mute);font-size:12px;letter-spacing:.02em}
+nav{margin-left:auto;display:flex;gap:16px;flex-wrap:wrap}
+nav a{color:var(--mute);text-decoration:none;font-size:14px}
+nav a:hover{color:var(--ink)}
+.hero{padding:56px 0 28px}
+.eyebrow{color:var(--pink);font-size:13px;letter-spacing:.14em;text-transform:uppercase;font-weight:600}
+h1{font-size:clamp(28px,5.2vw,46px);line-height:1.12;margin:12px 0 16px;letter-spacing:-.01em}
+h2{font-size:clamp(21px,3.2vw,29px);margin:44px 0 12px;line-height:1.2}
+h3{font-size:clamp(17px,2.4vw,20px);margin:24px 0 8px}
+.lede{font-size:clamp(16px,2vw,18px);color:var(--mute);max-width:70ch}
+.prose{max-width:72ch}
+.prose p{margin:0 0 16px;color:#d6d3df}
+.prose ul,.prose ol{margin:0 0 16px 22px;color:#d6d3df}
+.prose li{margin-bottom:6px}
+.chips{display:flex;flex-wrap:wrap;gap:10px;margin:20px 0 8px}
+.chip{border:1px solid var(--line);background:var(--card);border-radius:999px;padding:6px 14px;font-size:13px;color:var(--mute)}
+.chip b{color:var(--ink);font-weight:600}
+.formula{background:var(--card);border:1px solid var(--line);border-left:3px solid var(--pink);border-radius:10px;padding:18px 20px;margin:20px 0;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:clamp(14px,2vw,16px);color:var(--ink);overflow-x:auto}
+.formula small{display:block;color:var(--mute);font-family:system-ui,sans-serif;margin-top:8px;font-size:13px}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:clamp(16px,3vw,26px);margin:24px 0}
+.tag{display:inline-block;font-size:12px;color:var(--pink);border:1px solid rgba(255,45,143,.45);border-radius:6px;padding:2px 8px;letter-spacing:.06em;text-transform:uppercase;margin-bottom:12px}
+.table-wrap{width:100%;overflow-x:auto;border-radius:10px;border:1px solid var(--line)}
+table{width:100%;border-collapse:collapse;font-size:clamp(13px,1.8vw,15px);min-width:520px}
+th,td{padding:12px 14px;text-align:left;border-bottom:1px solid var(--line)}
+th{background:rgba(255,255,255,.03);color:var(--mute);font-weight:600;font-size:13px;letter-spacing:.03em}
+td.num{font-variant-numeric:tabular-nums;color:var(--ink)}
+tr:last-child td{border-bottom:0}
+.caption{font-size:13px;color:var(--mute);margin-top:10px}
+.grid{display:grid;grid-template-columns:repeat(2,1fr);gap:16px;margin:20px 0}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:18px}
+.card h3{margin-top:0}
+.card p{color:var(--mute);font-size:15px}
+.bar-viz{display:flex;align-items:flex-end;gap:10px;height:120px;margin:14px 0 6px}
+.bar-viz div{flex:1;background:linear-gradient(180deg,var(--pink),rgba(255,45,143,.2));border-radius:6px 6px 0 0}
+.related{margin:48px 0 0;padding:24px;border:1px solid var(--line);border-radius:14px;background:var(--card)}
+.related ul{list-style:none;display:grid;grid-template-columns:repeat(2,1fr);gap:10px 16px}
+.related a{color:var(--ink);text-decoration:none;border-bottom:1px dashed rgba(255,45,143,.5)}
+.related a:hover{color:var(--pink)}
+.cta{margin:40px 0 20px;padding:28px;border-radius:16px;border:1px solid rgba(255,45,143,.35);background:linear-gradient(135deg,rgba(255,45,143,.12),rgba(120,80,255,.08))}
+.cta p{color:#d6d3df;max-width:66ch}
+.btn{display:inline-block;margin-top:8px;background:var(--pink);color:#0a0a10;font-weight:700;text-decoration:none;padding:12px 22px;border-radius:10px}
+.disclaimer{font-size:13px;color:var(--mute);margin:24px 0 8px;max-width:72ch}
+footer{border-top:1px solid var(--line);margin-top:40px;padding:24px 0 36px;color:var(--mute);font-size:13px}
+footer a{color:var(--mute)}
+@media (max-width:700px){
+  .grid,.related ul{grid-template-columns:1fr}
+  nav{margin-left:0;width:100%}
+  header{flex-wrap:wrap}
+  .hero{padding-top:36px}
+}
+
+/* atmosphere: glows, grid, vignette; owner law, pure css, nothing animated */
+body{position:relative;z-index:0}
+body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;background:
+ radial-gradient(60% 45% at 50% -10%, rgba(232,199,127,.08), transparent 70%),
+ radial-gradient(45% 40% at 88% 88%, rgba(255,45,149,.06), transparent 70%),
+ repeating-linear-gradient(0deg, rgba(255,255,255,.015) 0 1px, transparent 1px 56px),
+ repeating-linear-gradient(90deg, rgba(255,255,255,.015) 0 1px, transparent 1px 56px),
+ radial-gradient(130% 95% at 50% 35%, transparent 55%, rgba(0,0,0,.55) 100%)}
+
+/* tables never bleed the viewport: they scroll inside their own rail */
+.tablewrap{overflow-x:auto;-webkit-overflow-scrolling:touch;margin:1.1rem 0;max-width:100%}
+.tablewrap table{width:100%;min-width:540px;border-collapse:collapse}
+</style>
+</head>
+<body>
+<div class="vignette" aria-hidden="true"></div>
+<div class="wrap">
+<header>
+  <a class="brand" href="/">
+    <svg width="36" height="33" viewBox="0 0 36 33" fill="none" stroke="#ff2d8f" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">
+      <path d="M5 26 L3 10 L12 17 L18 6 L24 17 L33 10 L31 26 Z"/>
+      <line x1="6" y1="30" x2="30" y2="30"/>
+      <circle cx="18" cy="4" r="1.6" fill="#ff2d8f"/>
+    </svg>
+    <span>KORVUS<small>Market intelligence, 24/7</small></span>
+  </a>
+  <nav aria-label="Primary">
+    <a href="/">Home</a>
+    <a href="/lodestone">LodeStone</a>
+    <a href="/login">Log in</a>
+    <a href="/signup">Free account</a>
+  </nav>
+</header>
+
+<section class="hero">
+  <div class="eyebrow">Prop evaluation guide</div>
+  <h1>Can You Trade the News in a Futures Prop Evaluation?</h1>
+  <p class="lede">CPI prints at 8:30 a.m. Eastern and your evaluation account is open. Whether you are allowed to be in a trade at that moment depends on the firm, on the stage of the account, and on a window that can be as short as one minute or as long as five on each side. This guide shows how those rules are built, using four firms' own rule pages, so you know exactly what to look up for yours.</p>
+  <div class="chips">
+    <span class="chip"><b>Level:</b> Beginner</span>
+    <span class="chip"><b>Read time:</b> about 8 minutes</span>
+    <span class="chip"><b>Covers:</b> MNQ, MES, NQ, ES</span>
+    <span class="chip"><b>Times:</b> Eastern</span>
+    <span class="chip"><b>Rules read:</b> Dec 2nd, 2026</span>
+  </div>
+</section>
+
+<article class="prose">
+
+<h2>The short answer</h2>
+<p>Often yes in the evaluation, and often with conditions once the account is funded. There is no industry rule. Each firm writes its own, and the four rule pages opened for this guide do not agree with each other on any of the three things that matter:</p>
+<ul>
+  <li><strong>Which accounts the rule covers.</strong> One firm permits news trading in every evaluation and prohibits it in two of its funded account types. Another applies its restriction to its simulated accounts, evaluation included.</li>
+  <li><strong>Which releases count.</strong> Every list includes CPI, the jobs report and the FOMC decision. Beyond that the lists differ: one adds PPI and the FOMC press conference, others add the FOMC minutes.</li>
+  <li><strong>What the rule demands inside the window.</strong> Some firms require you to be flat with no working orders. One closes your positions for you. One lets you hold what you already have and limits new entries.</li>
+</ul>
+<p>This page is education only. It explains how published rules are structured. It does not tell you what to trade, and it is not a substitute for your own firm's current rule page.</p>
+
+<h2>The four questions that decide it</h2>
+<p>Comparison tables go stale because firms revise these rules. The questions below do not. Bring them to your firm's help center and you will have the real answer for your account.</p>
+<div class="grid">
+  <div class="card">
+    <h3>1. Does it apply to my stage?</h3>
+    <p>Evaluation, simulated funded and live accounts can each carry a different news rule at the same firm. Passing the evaluation can change what you are allowed to do at 8:30.</p>
+  </div>
+  <div class="card">
+    <h3>2. Which events are on the list?</h3>
+    <p>Firms call them Tier 1 events. The list is short and published. A release that is not on it is usually not restricted, even if it moves the market.</p>
+  </div>
+  <div class="card">
+    <h3>3. How long is the window?</h3>
+    <p>The four pages read for this guide use one, two and five minutes on each side of the release. A one minute habit breaks a two minute rule.</p>
+  </div>
+  <div class="card">
+    <h3>4. What must be true inside it?</h3>
+    <p>"Flat" is only half of it at some firms. Resting limit orders can count as a violation too, and at least one firm liquidates automatically.</p>
+  </div>
+</div>
+
+<h2>How wide the window is</h2>
+<p>The figure puts the four published windows on one clock, using an 8:30 a.m. Eastern release such as CPI or the jobs report.</p>
+
+<div class="panel">
+  <span class="tag">Figure</span>
+  <h3 style="margin-top:4px">Restricted windows around an 8:30 a.m. Eastern release</h3>
+  <div class="tablewrap"><svg viewBox="0 0 900 310" width="100%" role="img" aria-label="Timeline from 8:24 to 8:36 a.m. Eastern showing four restricted windows around an 8:30 release: one minute each side, two minutes each side for two firms, and five minutes each side" style="display:block;margin-top:10px;min-width:680px">
+    <text x="10" y="22" fill="#ff2d8f" font-size="13" letter-spacing="1.5" font-family="system-ui,sans-serif">MINUTES AROUND THE RELEASE, TO SCALE</text>
+    <line x1="450" y1="46" x2="450" y2="270" stroke="#e8c77f" stroke-width="2" stroke-dasharray="5 5"/>
+    <text x="450" y="42" text-anchor="middle" fill="#e8c77f" font-size="15" font-weight="700" font-family="system-ui,sans-serif">8:30 release</text>
+    <text x="10" y="66" fill="#9b98a8" font-size="15" font-family="system-ui,sans-serif">Take Profit Trader PRO+: flat, no orders</text>
+    <rect x="390" y="74" width="120" height="24" rx="6" fill="rgba(232,199,127,.30)" stroke="#e8c77f"/>
+    <text x="522" y="91" fill="#e9e7ef" font-size="15" font-family="system-ui,sans-serif">8:29 to 8:31</text>
+    <text x="10" y="120" fill="#9b98a8" font-size="15" font-family="system-ui,sans-serif">MyFundedFutures sim funded: flat, no orders</text>
+    <rect x="330" y="128" width="240" height="24" rx="6" fill="rgba(120,80,255,.28)" stroke="rgba(255,255,255,.25)"/>
+    <text x="582" y="145" fill="#e9e7ef" font-size="15" font-family="system-ui,sans-serif">8:28 to 8:32</text>
+    <text x="10" y="174" fill="#9b98a8" font-size="15" font-family="system-ui,sans-serif">TradeDay: positions liquidated automatically</text>
+    <rect x="330" y="182" width="240" height="24" rx="6" fill="rgba(120,80,255,.28)" stroke="rgba(255,255,255,.25)"/>
+    <text x="582" y="199" fill="#e9e7ef" font-size="15" font-family="system-ui,sans-serif">8:28 to 8:32</text>
+    <text x="10" y="228" fill="#9b98a8" font-size="15" font-family="system-ui,sans-serif">Topstep sim accounts: new entries blocked or capped</text>
+    <rect x="150" y="236" width="600" height="24" rx="6" fill="rgba(255,45,143,.28)" stroke="#ff2d8f"/>
+    <text x="762" y="253" fill="#e9e7ef" font-size="15" font-family="system-ui,sans-serif">8:25 to 8:35</text>
+    <line x1="90" y1="276" x2="810" y2="276" stroke="rgba(255,255,255,.18)"/>
+    <g fill="#9b98a8" font-size="14" font-family="system-ui,sans-serif" text-anchor="middle">
+      <text x="90" y="298">8:24</text>
+      <text x="210" y="298">8:26</text>
+      <text x="330" y="298">8:28</text>
+      <text x="450" y="298">8:30</text>
+      <text x="570" y="298">8:32</text>
+      <text x="690" y="298">8:34</text>
+      <text x="810" y="298">8:36</text>
+    </g>
+  </svg></div>
+  <p class="caption">Drawn from each firm's published rule page as read on Dec 2nd, 2026. Topstep and TradeDay state their times in Central; Eastern times here are those figures plus one hour.</p>
+</div>
+
+<h2>Four firms, as published</h2>
+<p>These rows are examples of how the rules are written, not a ranking and not a complete market survey. Only rule pages that could be opened and read for this guide are included.</p>
+
+<div class="panel">
+  <span class="tag">Reference</span>
+  <h3 style="margin-top:4px">News rules on four firms' own pages, read Dec 2nd, 2026</h3>
+  <div class="table-wrap">
+  <div class="tablewrap"><table>
+    <thead>
+      <tr>
+        <th>Firm</th>
+        <th>Accounts covered</th>
+        <th>Listed index events</th>
+        <th>Window</th>
+        <th>What the page requires</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td>MyFundedFutures</td>
+        <td>Prohibited in Rapid Sim Funded and Pro Sim Funded. Permitted in all evaluations and Builder Plans</td>
+        <td>FOMC meetings, FOMC minutes, employment report, CPI</td>
+        <td class="num">2 min before and after</td>
+        <td>No positions and no orders, limit orders included</td>
+      </tr>
+      <tr>
+        <td>Topstep</td>
+        <td>Simulated accounts, with limits set per account type and size</td>
+        <td>CPI, FOMC rate decision, FOMC press conference, jobs report, PPI</td>
+        <td class="num">5 min before and after</td>
+        <td>No new opening trades in listed minis, ES and NQ among them. Micros capped by account size. Existing positions may be held and managed</td>
+      </tr>
+      <tr>
+        <td>TradeDay</td>
+        <td>The page does not separate account stages</td>
+        <td>FOMC minutes, FOMC rate decision, CPI, employment report</td>
+        <td class="num">2 min before and after</td>
+        <td>Open positions are liquidated automatically 2 minutes before. Trading reopens 2 minutes after</td>
+      </tr>
+      <tr>
+        <td>Take Profit Trader</td>
+        <td>PRO+ accounts, on the page opened</td>
+        <td>FOMC minutes and announcements, NFP, CPI</td>
+        <td class="num">1 min before, during and after</td>
+        <td>No open positions and no open orders. Trading through Fed speakers is allowed</td>
+      </tr>
+    </tbody>
+  </table></div>
+  </div>
+  <p class="caption">Sources: MyFundedFutures "News Trading Policy", Topstep "Risk Adjustments: High Risk/High Volatility" and "Economic Releases", TradeDay "Can I trade news and economic data releases", Take Profit Trader "PRO+ Account Rules". Several of these firms list extra events for energy, metals, bond or agricultural contracts, left out here. Firms change these rules. Your firm's current page is the authority, not this table.</p>
+</div>
+
+<h2>If you trade micros, read the cap line</h2>
+<p>A retail trader on MNQ or MES should look for how a rule treats micro contracts, because it is not always the same as the minis. Topstep's page is the clearest example. During its Tier 1 window, new opening trades in the listed mini contracts are not permitted, while MES and MNQ stay available up to a cap that scales with the account.</p>
+
+<div class="panel">
+  <span class="tag">Reference</span>
+  <h3 style="margin-top:4px">Topstep's published micro cap during a Tier 1 window</h3>
+  <div class="table-wrap">
+  <div class="tablewrap"><table>
+    <thead>
+      <tr>
+        <th>Account size</th>
+        <th>$25K</th>
+        <th>$50K</th>
+        <th>$100K</th>
+        <th>$150K</th>
+        <th>$250K</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td>Capped micro contracts (MES and MNQ among them), new opening trades</td>
+        <td class="num">1</td>
+        <td class="num">3</td>
+        <td class="num">6</td>
+        <td class="num">9</td>
+        <td class="num">15</td>
+      </tr>
+    </tbody>
+  </table></div>
+  </div>
+  <p class="caption">Source: Topstep "Risk Adjustments: High Risk/High Volatility", read Dec 2nd, 2026. The same page says pending orders will not fill inside the window, and that bracket orders which reduce or close a position are accepted. Limits differ by account type; check the page for yours.</p>
+</div>
+
+<h2>The clock: when the listed releases land</h2>
+<p>The restricted lists are short, and the releases on them land at fixed times of day. These are the times the firm pages above publish, converted to Eastern.</p>
+
+<div class="panel">
+  <span class="tag">Reference</span>
+  <h3 style="margin-top:4px">Release times named on the firm pages (Eastern)</h3>
+  <div class="table-wrap">
+  <div class="tablewrap"><table>
+    <thead>
+      <tr>
+        <th>Release</th>
+        <th>Time (ET)</th>
+        <th>A 2 minute rule means flat by</th>
+        <th>A 5 minute window opens at</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td>CPI</td>
+        <td class="num">8:30 am</td>
+        <td class="num">8:28 am</td>
+        <td class="num">8:25 am</td>
+      </tr>
+      <tr>
+        <td>Jobs report (NFP)</td>
+        <td class="num">8:30 am</td>
+        <td class="num">8:28 am</td>
+        <td class="num">8:25 am</td>
+      </tr>
+      <tr>
+        <td>PPI</td>
+        <td class="num">8:30 am</td>
+        <td class="num">8:28 am</td>
+        <td class="num">8:25 am</td>
+      </tr>
+      <tr>
+        <td>FOMC rate decision</td>
+        <td class="num">2:00 pm</td>
+        <td class="num">1:58 pm</td>
+        <td class="num">1:55 pm</td>
+      </tr>
+      <tr>
+        <td>FOMC press conference</td>
+        <td class="num">2:30 pm</td>
+        <td class="num">2:28 pm</td>
+        <td class="num">2:25 pm</td>
+      </tr>
+      <tr>
+        <td>FOMC minutes</td>
+        <td class="num">2:00 pm</td>
+        <td class="num">1:58 pm</td>
+        <td class="num">1:55 pm</td>
+      </tr>
+    </tbody>
+  </table></div>
+  </div>
+  <p class="caption">Times from the Topstep and TradeDay pages, which publish them in Central; Eastern is those figures plus one hour. Both pages say times can change and that the trader is responsible for knowing them. Dates are not shown because they change every month.</p>
+</div>
+
+<p>Notice the FOMC afternoon. On a page that lists both the decision and the press conference with a five minute window, the restricted time runs 1:55 to 2:05 and again 2:25 to 2:35, with twenty open minutes between them. For what these releases measure, see the <a href="/p/economic-calendar-futures">economic calendar guide</a>.</p>
+
+<h2>What the rules do not cover</h2>
+<p>This is the part most comparison tables leave out, and it matters more to an evaluation account than the rule itself.</p>
+<ul>
+  <li><strong>Unscheduled headlines.</strong> Every list above is a list of scheduled releases. A surprise headline at 11:14 a.m. is on nobody's list, has no window, and moves price anyway.</li>
+  <li><strong>Releases that are not Tier 1.</strong> MyFundedFutures says trading through other news releases is allowed if it fits your regular strategy, and adds that the firm is not liable for issues during those times.</li>
+  <li><strong>Slippage.</strong> Permission to trade is not protection. Topstep's page says slippage is common during these events, that it happens in simulated and live accounts alike, and that the firm does not make account adjustments for losses attributable to it.</li>
+  <li><strong>Your drawdown.</strong> Where news trading is permitted, the loss limits on the account still apply to whatever the release does to your position.</li>
+  <li><strong>Knowing the schedule.</strong> Topstep, MyFundedFutures and TradeDay each put the responsibility for knowing release dates and times on the trader.</li>
+</ul>
+
+<h2>Four things traders get wrong</h2>
+<div class="grid">
+  <div class="card">
+    <h3>"I passed, so the same rule applies"</h3>
+    <p>At MyFundedFutures the published rule flips at exactly that point: permitted in evaluations, prohibited in two sim funded account types.</p>
+  </div>
+  <div class="card">
+    <h3>"Flat is enough"</h3>
+    <p>Two of the four pages also require no working orders inside the window. A forgotten limit order can be the violation.</p>
+  </div>
+  <div class="card">
+    <h3>"Micros are exempt"</h3>
+    <p>Not automatically. One page caps them by account size, and the flat rules on the other pages do not carve out micros.</p>
+  </div>
+  <div class="card">
+    <h3>"The firm will remind me"</h3>
+    <p>Some platforms enforce the window. The pages still say tracking the schedule is your job.</p>
+  </div>
+</div>
+
+<h2>A routine before any session</h2>
+<ol>
+  <li><strong>Open your firm's own news rule page</strong> and read it for your exact account type. Note the event list, the window and whether working orders count.</li>
+  <li><strong>Check today's schedule</strong> against that list, in your own time zone. The <a href="/p/futures-session-times-et">session times guide</a> covers Eastern conversions.</li>
+  <li><strong>Write the window down</strong> as clock times, for example 8:28 to 8:32, before the session starts.</li>
+  <li><strong>Know what one contract can do.</strong> The <a href="/p/futures-tick-value-explained">tick value guide</a> shows how points become dollars on MNQ and MES.</li>
+  <li><strong>Keep an eye on what is not scheduled.</strong> When price jumps with nothing on the calendar, the first question is what the market is reacting to. <a href="/p/what-moves-es-futures">What moves ES futures</a> covers the usual causes.</li>
+</ol>
+<p>If you are still practicing, a simulated account is the place to learn how a release behaves before any rule or fee is attached. See the <a href="/p/paper-trade-futures">paper trading guide</a>.</p>
+
+</article>
+
+<section class="related" aria-labelledby="related-title">
+  <h2 id="related-title" style="margin-top:0">Related guides</h2>
+  <ul>
+    <li><a href="/p/economic-calendar-futures">The economic calendar for futures traders</a></li>
+    <li><a href="/p/what-moves-es-futures">What moves ES futures</a></li>
+    <li><a href="/p/futures-limit-down-explained">Limit down in ES and NQ futures</a></li>
+    <li><a href="/p/futures-margin-explained">Futures margin explained</a></li>
+    <li><a href="/p/futures-tick-value-explained">Tick value and point value</a></li>
+  </ul>
+</section>
+
+<section class="cta" aria-labelledby="cta-title">
+  <h2 id="cta-title" style="margin-top:0">Know what the market is reacting to, scheduled or not</h2>
+  <p>Your firm's list covers a handful of scheduled releases. Everything else that hits the tape is yours to keep track of. Korvus runs a 24/7 market intelligence terminal for index futures traders, and a free Observer account includes the scored news feed, with impact and direction on each item, so you can see what the market is reacting to while you learn the rules of your account. No cost and no card. Judge the output yourself.</p>
+  <a class="btn" href="/signup">Create a free Observer account</a>
+</section>
+
+<p class="disclaimer">Education only. Nothing on this page is trading advice, a recommendation to buy or sell any instrument or to use any firm, or a promise of any profit or result. Futures trading involves substantial risk of loss and is not suitable for everyone. Prop firm rules are set by each firm and can change at any time; confirm the current rule for your account type with the firm before relying on anything here. Korvus is not affiliated with the firms named, and their names are used only to cite their published rules.</p>
+
+<footer>
+  <p>&copy; BlackCrownVxJ LLC. <a href="/legal">Legal</a> &middot; <a href="/">korvus.industries</a></p>
+</footer>
+</div>
+</body>
+</html>
