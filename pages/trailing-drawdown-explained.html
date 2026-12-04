@@ -1,0 +1,427 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Trailing Drawdown Explained: Intraday, EOD and Static</title>
+<meta name="description" content="How a prop firm trailing drawdown works: intraday, end of day and static floors, where they lock, and the limit in MNQ and MES points.">
+<link rel="canonical" href="https://korvus.industries/p/trailing-drawdown-explained">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+:root{--bg:#07070b;--ink:#e9e7ef;--mute:#9b98a8;--pink:#ff2d8f;--line:rgba(255,255,255,.09);--card:#101018}
+html,body{background:var(--bg);color:var(--ink);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;line-height:1.6;min-height:100%}
+body{position:relative;overflow-x:hidden}
+body::before{content:"";position:fixed;inset:0;z-index:-2;background:radial-gradient(900px 500px at 12% -5%,rgba(255,45,143,.16),transparent 60%),radial-gradient(800px 480px at 95% 10%,rgba(120,80,255,.14),transparent 60%),radial-gradient(700px 500px at 50% 110%,rgba(0,190,220,.10),transparent 60%)}
+body::after{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;background-image:linear-gradient(rgba(255,255,255,.015) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.015) 1px,transparent 1px);background-size:56px 56px;-webkit-mask-image:radial-gradient(ellipse at center,#000 40%,transparent 90%);mask-image:radial-gradient(ellipse at center,#000 40%,transparent 90%)}
+.vignette{position:fixed;inset:0;z-index:-1;pointer-events:none;background:radial-gradient(ellipse at center,transparent 55%,rgba(0,0,0,.65) 100%)}
+.wrap{max-width:1060px;margin:0 auto;padding:0 20px}
+header{display:flex;align-items:center;gap:12px;padding:22px 0;border-bottom:1px solid var(--line)}
+.brand{display:flex;align-items:center;gap:12px;color:var(--ink);text-decoration:none;font-weight:700;letter-spacing:.04em}
+.brand span{font-size:clamp(15px,2.4vw,18px)}
+.brand small{display:block;font-weight:400;color:var(--mute);font-size:12px;letter-spacing:.02em}
+nav{margin-left:auto;display:flex;gap:16px;flex-wrap:wrap}
+nav a{color:var(--mute);text-decoration:none;font-size:14px}
+nav a:hover{color:var(--ink)}
+.hero{padding:56px 0 28px}
+.eyebrow{color:var(--pink);font-size:13px;letter-spacing:.14em;text-transform:uppercase;font-weight:600}
+h1{font-size:clamp(28px,5.2vw,46px);line-height:1.12;margin:12px 0 16px;letter-spacing:-.01em}
+h2{font-size:clamp(21px,3.2vw,29px);margin:44px 0 12px;line-height:1.2}
+h3{font-size:clamp(17px,2.4vw,20px);margin:24px 0 8px}
+.lede{font-size:clamp(16px,2vw,18px);color:var(--mute);max-width:70ch}
+.prose{max-width:72ch}
+.prose p{margin:0 0 16px;color:#d6d3df}
+.prose ul,.prose ol{margin:0 0 16px 22px;color:#d6d3df}
+.prose li{margin-bottom:6px}
+.chips{display:flex;flex-wrap:wrap;gap:10px;margin:20px 0 8px}
+.chip{border:1px solid var(--line);background:var(--card);border-radius:999px;padding:6px 14px;font-size:13px;color:var(--mute)}
+.chip b{color:var(--ink);font-weight:600}
+.formula{background:var(--card);border:1px solid var(--line);border-left:3px solid var(--pink);border-radius:10px;padding:18px 20px;margin:20px 0;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:clamp(14px,2vw,16px);color:var(--ink);overflow-x:auto}
+.formula small{display:block;color:var(--mute);font-family:system-ui,sans-serif;margin-top:8px;font-size:13px}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:clamp(16px,3vw,26px);margin:24px 0}
+.tag{display:inline-block;font-size:12px;color:var(--pink);border:1px solid rgba(255,45,143,.45);border-radius:6px;padding:2px 8px;letter-spacing:.06em;text-transform:uppercase;margin-bottom:12px}
+.table-wrap{width:100%;overflow-x:auto;border-radius:10px;border:1px solid var(--line)}
+table{width:100%;border-collapse:collapse;font-size:clamp(13px,1.8vw,15px);min-width:520px}
+th,td{padding:12px 14px;text-align:left;border-bottom:1px solid var(--line)}
+th{background:rgba(255,255,255,.03);color:var(--mute);font-weight:600;font-size:13px;letter-spacing:.03em}
+td.num{font-variant-numeric:tabular-nums;color:var(--ink)}
+tr:last-child td{border-bottom:0}
+.caption{font-size:13px;color:var(--mute);margin-top:10px}
+.grid{display:grid;grid-template-columns:repeat(2,1fr);gap:16px;margin:20px 0}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:18px}
+.card h3{margin-top:0}
+.card p{color:var(--mute);font-size:15px}
+.bar-viz{display:flex;align-items:flex-end;gap:10px;height:120px;margin:14px 0 6px}
+.bar-viz div{flex:1;background:linear-gradient(180deg,var(--pink),rgba(255,45,143,.2));border-radius:6px 6px 0 0}
+.related{margin:48px 0 0;padding:24px;border:1px solid var(--line);border-radius:14px;background:var(--card)}
+.related ul{list-style:none;display:grid;grid-template-columns:repeat(2,1fr);gap:10px 16px}
+.related a{color:var(--ink);text-decoration:none;border-bottom:1px dashed rgba(255,45,143,.5)}
+.related a:hover{color:var(--pink)}
+.cta{margin:40px 0 20px;padding:28px;border-radius:16px;border:1px solid rgba(255,45,143,.35);background:linear-gradient(135deg,rgba(255,45,143,.12),rgba(120,80,255,.08))}
+.cta p{color:#d6d3df;max-width:66ch}
+.btn{display:inline-block;margin-top:8px;background:var(--pink);color:#0a0a10;font-weight:700;text-decoration:none;padding:12px 22px;border-radius:10px}
+.disclaimer{font-size:13px;color:var(--mute);margin:24px 0 8px;max-width:72ch}
+footer{border-top:1px solid var(--line);margin-top:40px;padding:24px 0 36px;color:var(--mute);font-size:13px}
+footer a{color:var(--mute)}
+@media (max-width:700px){
+  .grid,.related ul{grid-template-columns:1fr}
+  nav{margin-left:0;width:100%}
+  header{flex-wrap:wrap}
+  .hero{padding-top:36px}
+}
+
+/* atmosphere: glows, grid, vignette; owner law, pure css, nothing animated */
+body{position:relative;z-index:0}
+body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;background:
+ radial-gradient(60% 45% at 50% -10%, rgba(232,199,127,.08), transparent 70%),
+ radial-gradient(45% 40% at 88% 88%, rgba(255,45,149,.06), transparent 70%),
+ repeating-linear-gradient(0deg, rgba(255,255,255,.015) 0 1px, transparent 1px 56px),
+ repeating-linear-gradient(90deg, rgba(255,255,255,.015) 0 1px, transparent 1px 56px),
+ radial-gradient(130% 95% at 50% 35%, transparent 55%, rgba(0,0,0,.55) 100%)}
+
+/* tables never bleed the viewport: they scroll inside their own rail */
+.tablewrap{overflow-x:auto;-webkit-overflow-scrolling:touch;margin:1.1rem 0;max-width:100%}
+.tablewrap table{width:100%;min-width:540px;border-collapse:collapse}
+</style>
+</head>
+<body>
+<div class="vignette" aria-hidden="true"></div>
+<div class="wrap">
+<header>
+  <a class="brand" href="/">
+    <svg width="36" height="33" viewBox="0 0 36 33" fill="none" stroke="#ff2d8f" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">
+      <path d="M5 26 L3 10 L12 17 L18 6 L24 17 L33 10 L31 26 Z"/>
+      <line x1="6" y1="30" x2="30" y2="30"/>
+      <circle cx="18" cy="4" r="1.6" fill="#ff2d8f"/>
+    </svg>
+    <span>KORVUS<small>Market intelligence, 24/7</small></span>
+  </a>
+  <nav aria-label="Primary">
+    <a href="/">Home</a>
+    <a href="/lodestone">LodeStone</a>
+    <a href="/login">Log in</a>
+    <a href="/signup">Free account</a>
+  </nav>
+</header>
+
+<section class="hero">
+  <div class="eyebrow">Prop evaluation guide</div>
+  <h1>Trailing Drawdown Explained: Intraday, End of Day and Static</h1>
+  <p class="lede">Every futures prop account has a floor. Touch it and the account is over. On most accounts that floor does not sit still: it climbs as you make money and never comes back down. Whether it climbs on your closed balance at the end of the day or on the open profit of a trade you are still holding is the single biggest difference between two accounts that look the same on the pricing page. This guide shows all three models with the firms' own published numbers, then turns the dollars into MNQ and MES points.</p>
+  <div class="chips">
+    <span class="chip"><b>Level:</b> Beginner</span>
+    <span class="chip"><b>Read time:</b> about 8 minutes</span>
+    <span class="chip"><b>Covers:</b> MNQ, MES</span>
+    <span class="chip"><b>Times:</b> Eastern</span>
+    <span class="chip"><b>Rules read:</b> Dec 4th, 2026</span>
+  </div>
+</section>
+
+<article class="prose">
+
+<h2>The short answer</h2>
+<p>A trailing drawdown is a loss floor that follows your account upward. It starts a fixed dollar amount below your starting balance. Each time the account sets a new high, the floor rises by the same amount. When the account falls, the floor stays where it is. If the value of the account, open trades included, touches the floor, the account fails.</p>
+<p>Three things decide how much room that really gives you:</p>
+<ul>
+  <li><strong>What counts as a new high.</strong> Your balance at the end of the day, or the highest value the account touched while a trade was still open.</li>
+  <li><strong>Whether the floor ever stops.</strong> Many accounts stop it at or just above the starting balance. Some only do that after the evaluation.</li>
+  <li><strong>How the breach is checked.</strong> Even when the floor only moves once a day, the firms read for this guide check it against your open trades in real time.</li>
+</ul>
+<p>This page is education only. It explains how published rules are built. It does not tell you what to trade or which firm to use, and it is not a substitute for your own firm's current rule page.</p>
+
+<h2>Three models, one job</h2>
+<div class="grid">
+  <div class="card">
+    <h3>Static</h3>
+    <p>The floor is set once and never moves. Topstep's example: a $50,000 account with a $2,000 limit has a floor of $48,000, and it is still $48,000 when the account has grown to $53,000.</p>
+  </div>
+  <div class="card">
+    <h3>End of day trailing</h3>
+    <p>The floor is recalculated once a day from the closing balance. A trade that was up at 11:00 and flat by the close does not move it. TradeDay puts the update at the 4:00 p.m. Central futures close, which is 5:00 p.m. Eastern.</p>
+  </div>
+  <div class="card">
+    <h3>Intraday trailing</h3>
+    <p>The floor updates in real time from the highest value the account reaches, unrealized profit included. TradeDay's wording: an open position in profit raises the limit even if that position ends in a loss.</p>
+  </div>
+  <div class="card">
+    <h3>The lock</h3>
+    <p>Not a fourth model, a stopping point. Once the floor reaches the starting balance, or $100 above it at some firms, it stops trailing for good. From then on it behaves like a static floor.</p>
+  </div>
+</div>
+
+<h2>One trade, two floors</h2>
+<p>Topstep's own explainer uses this example. A $50,000 account has a $2,000 limit. A trade runs until the account shows $53,000 with the position still open, then pulls back to $51,000.</p>
+
+<div class="panel">
+  <span class="tag">Illustration</span>
+  <h3 style="margin-top:4px">The same trade under an intraday floor and an end of day floor</h3>
+  <div class="tablewrap"><svg viewBox="0 0 900 330" width="100%" role="img" aria-label="Line chart of one trade on a 50,000 dollar account. The account value rises to an open profit peak of 53,000 dollars and pulls back to 51,000. The intraday trailing floor steps up with the peak to 51,000 and is touched on the pullback. The end of day floor stays at 48,000 for the whole session." style="display:block;margin-top:10px;min-width:680px">
+    <text x="10" y="22" fill="#ff2d8f" font-size="13" letter-spacing="1.5" font-family="system-ui,sans-serif">$50,000 ACCOUNT, $2,000 LIMIT, ONE SESSION</text>
+    <g fill="#9b98a8" font-size="14" font-family="system-ui,sans-serif" text-anchor="end">
+      <text x="98" y="75">$53,000</text>
+      <text x="98" y="155">$51,000</text>
+      <text x="98" y="195">$50,000</text>
+      <text x="98" y="275">$48,000</text>
+    </g>
+    <line x1="110" y1="190" x2="820" y2="190" stroke="rgba(255,255,255,.12)"/>
+    <line x1="110" y1="50" x2="110" y2="290" stroke="rgba(255,255,255,.18)"/>
+    <line x1="110" y1="270" x2="820" y2="270" stroke="#e8c77f" stroke-width="2" stroke-dasharray="6 5"/>
+    <text x="480" y="262" fill="#e8c77f" font-size="15" font-family="system-ui,sans-serif">End of day floor: still $48,000 all session</text>
+    <polyline points="110,270 180,262 240,262 300,240 360,210 420,175 470,150 820,150" fill="none" stroke="#ff2d8f" stroke-width="2.5" stroke-linejoin="round"/>
+    <text x="480" y="174" fill="#ff2d8f" font-size="15" font-family="system-ui,sans-serif">Intraday floor: pulled up to $51,000</text>
+    <polyline points="110,190 180,182 240,198 300,160 360,130 420,95 470,70 520,92 580,110 640,135 700,150" fill="none" stroke="#e9e7ef" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>
+    <circle cx="470" cy="70" r="5" fill="#e9e7ef"/>
+    <text x="470" y="54" text-anchor="middle" fill="#e9e7ef" font-size="15" font-weight="700" font-family="system-ui,sans-serif">Open profit peak: $53,000</text>
+    <circle cx="700" cy="150" r="7" fill="none" stroke="#ff2d8f" stroke-width="2.5"/>
+    <text x="714" y="128" fill="#e9e7ef" font-size="15" font-family="system-ui,sans-serif">Back to $51,000</text>
+    <text x="110" y="314" fill="#9b98a8" font-size="14" font-family="system-ui,sans-serif">Trade opens</text>
+    <text x="700" y="314" text-anchor="middle" fill="#9b98a8" font-size="14" font-family="system-ui,sans-serif">Pullback</text>
+  </svg></div>
+  <p class="caption">Dollar figures from Topstep's "Static vs. Trailing Drawdown" explainer, published Oct 2nd, 2026. The shape of the line between those figures is drawn for illustration and is not market data.</p>
+</div>
+
+<p>Under an intraday trailing floor, the $53,000 peak moved the floor to $51,000. The pullback touches it. In Topstep's words, the trader is still up $1,000 on the account and may still breach the limit. Under an end of day floor, the same peak leaves the floor at $48,000 for the rest of the session, and it will be recalculated from wherever the balance closes.</p>
+<p>Same trade, same account size, same limit. One account is over and the other has $3,000 of room.</p>
+
+<h2>How an end of day floor climbs, and where it stops</h2>
+<p>The ledger below follows Topstep's published Trading Combine example and then applies the lock rule from the same page.</p>
+
+<div class="panel">
+  <span class="tag">Illustration</span>
+  <h3 style="margin-top:4px">A $50,000 account with a $2,000 end of day trailing limit</h3>
+  <div class="table-wrap">
+  <div class="tablewrap"><table>
+    <thead>
+      <tr>
+        <th>End of day</th>
+        <th>Day's result</th>
+        <th>Closing balance</th>
+        <th>Floor for the next session</th>
+        <th>Room above the floor</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td>Start</td>
+        <td class="num">none</td>
+        <td class="num">$50,000</td>
+        <td class="num">$48,000</td>
+        <td class="num">$2,000</td>
+      </tr>
+      <tr>
+        <td>Winning day</td>
+        <td class="num">+$500</td>
+        <td class="num">$50,500</td>
+        <td class="num">$48,500</td>
+        <td class="num">$2,000</td>
+      </tr>
+      <tr>
+        <td>Losing day</td>
+        <td class="num">-$500</td>
+        <td class="num">$50,000</td>
+        <td class="num">$48,500</td>
+        <td class="num">$1,500</td>
+      </tr>
+      <tr>
+        <td>Balance closes at $52,000</td>
+        <td class="num">+$2,000</td>
+        <td class="num">$52,000</td>
+        <td class="num">$50,000, locked</td>
+        <td class="num">$2,000</td>
+      </tr>
+      <tr>
+        <td>Balance closes at $54,000</td>
+        <td class="num">+$2,000</td>
+        <td class="num">$54,000</td>
+        <td class="num">$50,000, locked</td>
+        <td class="num">$4,000</td>
+      </tr>
+    </tbody>
+  </table></div>
+  </div>
+  <p class="caption">Rows one to three are the example on Topstep's "Maximum Loss Limit" page. Rows four and five apply that page's rule that a trailing limit locks permanently once it reaches the starting balance. Illustration only, not a trading record.</p>
+</div>
+
+<p>Row three is the one to remember. Win $500, give back $500, and the balance is where it started, but the room is $1,500, not $2,000. A trailing floor keeps what it has taken. Room only grows again after the lock.</p>
+
+<h2>The catch: an end of day floor is still watched all day</h2>
+<p>"End of day" describes when the floor moves. It does not describe when the floor is checked. On every rule page opened for this guide that addresses the point, the check is live and counts open trades:</p>
+<ul>
+  <li><strong>Topstep</strong> says its limit is monitored in real time through the session and includes unrealized profit and loss, so an open losing position can trigger liquidation before it is closed.</li>
+  <li><strong>Tradeify</strong> says the floor updates at the end of the day but is enforced in real time against net liquidation value, meaning balance plus unrealized profit and loss. Its example: a $25,000 account with a $24,000 floor that dips to $22,000 at 10:15 a.m. fails at that moment, and closing the day at $25,500 does not restore it.</li>
+  <li><strong>PropShopTrader</strong> says an account is auto liquidated and marked failed if equity, unrealized profit and loss included, falls below the threshold.</li>
+</ul>
+<p>Topstep's page adds one more detail that surprises people. Liquidation closes positions at market, so the final balance can land back above the floor. Its example: the floor is $48,000, open losses take the account to $47,750, liquidation fills leave a realized balance of $48,050, and the account is still liquidated, because the breach happened during the trade.</p>
+
+<h2>Five firms, as published</h2>
+<p>These rows show how the rule is written on each firm's own page. They are not a ranking and not a complete market survey. Only pages that could be opened and read for this guide are included.</p>
+
+<div class="panel">
+  <span class="tag">Reference</span>
+  <h3 style="margin-top:4px">Drawdown rules on five firms' own pages, read Dec 4th, 2026</h3>
+  <div class="table-wrap">
+  <div class="tablewrap"><table>
+    <thead>
+      <tr>
+        <th>Firm</th>
+        <th>Model on the page</th>
+        <th>Limit on a $50K account</th>
+        <th>Where the floor stops</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td>Topstep</td>
+        <td>End of day trailing. Its explainer says the firm never uses intraday trailing. Static only where an account's parameters say so</td>
+        <td class="num">$2,000</td>
+        <td>Locks permanently once it reaches the starting balance</td>
+      </tr>
+      <tr>
+        <td>Tradeify</td>
+        <td>End of day trailing on all account types, enforced in real time</td>
+        <td class="num">$2,000 on the 50K Growth example</td>
+        <td>Sim funded accounts only, not evaluations: fixed at $100 above the starting balance once the closing balance exceeds the drawdown by $100, or at a payout request</td>
+      </tr>
+      <tr>
+        <td>Take Profit Trader</td>
+        <td>End of day trailing in the Test, on the page opened</td>
+        <td class="num">$2,000</td>
+        <td>Stops rising once it reaches the starting balance</td>
+      </tr>
+      <tr>
+        <td>PropShopTrader</td>
+        <td>Sells both: an intraday model that tracks a peak balance including open profit, and an end of day model recalculated after the close</td>
+        <td class="num">$2,500 intraday, $2,250 end of day</td>
+        <td>Stops permanently at the initial balance plus $100, on both models</td>
+      </tr>
+      <tr>
+        <td>TradeDay</td>
+        <td>Defines both models. End of day updates at the 4:00 p.m. Central close, from realized profit only</td>
+        <td class="num">Not on the page opened</td>
+        <td>Not on the page opened</td>
+      </tr>
+    </tbody>
+  </table></div>
+  </div>
+  <p class="caption">Sources: Topstep "Maximum Loss Limit" and "Static vs. Trailing Drawdown", Tradeify "Rules: Trailing Max Drawdowns", Take Profit Trader "Rule 4: Do not hit End of Day (EOD) Maximum Trailing Drawdown", PropShopTrader "How do trailing drawdowns and thresholds work", TradeDay "Definition and Differences Between End-of-Day Trailing Max Drawdown, and Intraday Trailing Maximum Drawdown". Firms change these rules and sell several account types. Your firm's current page for your exact account is the authority, not this table.</p>
+</div>
+
+<p>Notice the PropShopTrader row. Where a firm offers both models side by side, the intraday version comes with the larger dollar limit: $2,500 against $2,250 on its 50K accounts. The bigger number is not automatically the roomier account, because of what moves the floor.</p>
+
+<h2>The limit in MNQ and MES points</h2>
+<p>A dollar limit means little until it is a distance on your chart. CME sets the Micro E-mini Nasdaq-100 (MNQ) at $2 times the index and the Micro E-mini S&amp;P 500 (MES) at $5 times the index, so one point is $2 on one MNQ and $5 on one MES.</p>
+
+<div class="formula">points of room = dollars of room &divide; (point value &times; contracts)
+  <small>Example: $2,000 &divide; ($2 &times; 5 MNQ) = 200 points. Commissions and fees are left out and make the real figure smaller.</small>
+</div>
+
+<div class="panel">
+  <span class="tag">Arithmetic</span>
+  <h3 style="margin-top:4px">A full $2,000 limit as an adverse move, by position size</h3>
+  <div class="table-wrap">
+  <div class="tablewrap"><table>
+    <thead>
+      <tr>
+        <th>Contracts held</th>
+        <th>MNQ, $2 a point</th>
+        <th>MES, $5 a point</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td>1 micro</td>
+        <td class="num">1,000 points</td>
+        <td class="num">400 points</td>
+      </tr>
+      <tr>
+        <td>2 micros</td>
+        <td class="num">500 points</td>
+        <td class="num">200 points</td>
+      </tr>
+      <tr>
+        <td>5 micros</td>
+        <td class="num">200 points</td>
+        <td class="num">80 points</td>
+      </tr>
+      <tr>
+        <td>10 micros</td>
+        <td class="num">100 points</td>
+        <td class="num">40 points</td>
+      </tr>
+    </tbody>
+  </table></div>
+  </div>
+  <p class="caption">$2,000 divided by the point value times the contract count, using CME's published multipliers. This is the whole limit from an untouched account. After a give back like row three of the ledger above, the room is smaller and so is every number here. Arithmetic, not a sizing recommendation.</p>
+</div>
+
+<p>The same division works for the room you have right now. If the floor is $1,500 below the account, 5 MNQ is $1,500 &divide; $10 = 150 points. For the full walk through of ticks and points, see the <a href="/p/futures-tick-value-explained">tick value guide</a>.</p>
+
+<h2>Why fast moves are where this rule bites</h2>
+<p>On an intraday trailing account the floor follows the best moment of every trade. A quick spike in your favor that reverses is the exact shape in the figure above: the floor is pulled up by profit you never closed. On an end of day account the spike does not move the floor, but the reversal still counts against it live.</p>
+<p>Either way, the trader with a trailing floor has more reason than most to know when price is likely to move fast and what it is reacting to. Scheduled releases are on a calendar, covered in the <a href="/p/economic-calendar-futures">economic calendar guide</a>, and many firms attach their own rules to them, covered in the <a href="/p/prop-firm-news-trading-rules">news trading rules guide</a>. Unscheduled headlines are on no calendar at all.</p>
+
+<h2>Six things traders get wrong</h2>
+<div class="grid">
+  <div class="card">
+    <h3>"I closed green, so I am fine"</h3>
+    <p>Tradeify's example fails an account at 10:15 a.m. on an intraday dip, and says a green close does not bring it back.</p>
+  </div>
+  <div class="card">
+    <h3>"End of day means only the close counts"</h3>
+    <p>The floor moves at the close. The check runs all session against open trades on the pages read here.</p>
+  </div>
+  <div class="card">
+    <h3>"The floor comes back down after a loss"</h3>
+    <p>It never does. Topstep's example gives back a $500 win and keeps the floor $500 higher.</p>
+  </div>
+  <div class="card">
+    <h3>"The dashboard number is live"</h3>
+    <p>Tradeify says its dashboard figure updates once a day and points traders to a platform column for real time tracking. Know which number you are looking at.</p>
+  </div>
+  <div class="card">
+    <h3>"It locks once I am in profit"</h3>
+    <p>Only where the page says so, and only at the level it names. On Tradeify's page the lock applies to sim funded accounts and not to evaluations.</p>
+  </div>
+  <div class="card">
+    <h3>"The bigger limit is the safer account"</h3>
+    <p>A larger intraday limit can leave less room than a smaller end of day one, because open profit moves it.</p>
+  </div>
+</div>
+
+<h2>A routine before any session</h2>
+<ol>
+  <li><strong>Open your firm's drawdown page for your exact account type.</strong> Find three things: what moves the floor, where it stops, and whether open trades count against it.</li>
+  <li><strong>Write down today's floor as a dollar figure,</strong> not as a distance from the starting balance. After a give back those are different numbers.</li>
+  <li><strong>Turn the room into points</strong> for the contract and size you trade, with the formula above.</li>
+  <li><strong>Find the live figure on your platform.</strong> If the dashboard updates once a day, it is yesterday's floor, not a running check.</li>
+  <li><strong>Know what is scheduled and keep an eye on what is not.</strong> When price jumps with nothing on the calendar, the first question is what the market is reacting to. <a href="/p/what-moves-es-futures">What moves ES futures</a> covers the usual causes.</li>
+</ol>
+<p>If you are still practicing, a simulated account is the place to watch how a floor behaves before any fee is attached. See the <a href="/p/paper-trade-futures">paper trading guide</a>.</p>
+
+</article>
+
+<section class="related" aria-labelledby="related-title">
+  <h2 id="related-title" style="margin-top:0">Related guides</h2>
+  <ul>
+    <li><a href="/p/prop-firm-news-trading-rules">News trading rules in a prop evaluation</a></li>
+    <li><a href="/p/futures-tick-value-explained">Tick value and point value</a></li>
+    <li><a href="/p/futures-margin-explained">Futures margin explained</a></li>
+    <li><a href="/p/economic-calendar-futures">The economic calendar for futures traders</a></li>
+    <li><a href="/p/futures-limit-down-explained">Limit down in ES and NQ futures</a></li>
+    <li><a href="/p/overnight-futures-session">The overnight futures session</a></li>
+  </ul>
+</section>
+
+<section class="cta" aria-labelledby="cta-title">
+  <h2 id="cta-title" style="margin-top:0">A floor that only moves up makes every fast move matter</h2>
+  <p>The rule page tells you where your floor is. It does not tell you why price just jumped. Korvus runs a 24/7 market intelligence terminal for index futures traders, and a free Observer account includes the scored news feed, with impact and direction on each item, so you can see what the market is reacting to while you learn the rules of your account. No cost and no card. Judge the output yourself.</p>
+  <a class="btn" href="/signup">Create a free Observer account</a>
+</section>
+
+<p class="disclaimer">Education only. Nothing on this page is trading advice, a recommendation to buy or sell any instrument, to trade any size or to use any firm, or a promise of any profit or result. Futures trading involves substantial risk of loss and is not suitable for everyone. Prop firm rules are set by each firm and can change at any time; confirm the current rule for your account type with the firm before relying on anything here. Korvus is not affiliated with the firms named, and their names are used only to cite their published rules.</p>
+
+<footer>
+  <p>&copy; BlackCrownVxJ LLC. <a href="/legal">Legal</a> &middot; <a href="/">korvus.industries</a></p>
+</footer>
+</div>
+</body>
+</html>
