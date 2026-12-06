@@ -10,6 +10,8 @@ Disallow: /verify
 Disallow: /forgot
 Disallow: /reset
 Disallow: /logout
+# The public record endpoint is meant to be read; let fetchers that obey this file open it
+Allow: /api/public/record
 Disallow: /api/
 
 # Shared layout fragment, not a page
