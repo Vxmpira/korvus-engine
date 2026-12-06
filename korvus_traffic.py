@@ -132,3 +132,46 @@ def summary(days=14):
         "view_h hits whose user agent looked human (includes scripts posing as browsers), view_b crawler or script hits, click button keys "
         "(data-k), step signup funnel, src first-touch source of human views. Server side, ET days.",
     }
+
+
+def member_counts(db_path, weeks=4):
+    """Registered account totals from the users table, for the Board's
+    scoreboard: how many accounts exist, how many are verified, how many are
+    Operators, and how many were created in each of the last few 7 day
+    windows. Counts only: no usernames, emails or ids ever leave this
+    function. Opens the database read-only and never raises."""
+    weeks = max(1, min(12, int(weeks or 4)))
+    out = {"total": None}
+    try:
+        c = sqlite3.connect("file:" + db_path + "?mode=ro", uri=True, timeout=5)
+        try:
+            cols = {r[1] for r in c.execute("PRAGMA table_info(users)")}
+            one = lambda sql, args=(): c.execute(sql, args).fetchone()[0]
+            out["total"] = one("SELECT COUNT(*) FROM users")
+            if "email_verified" in cols:
+                out["verified"] = one("SELECT COUNT(*) FROM users WHERE email_verified=1")
+            if "tier" in cols:
+                # every account on the Operator tier, including any the owner
+                # promoted by hand for testing
+                out["pro"] = one("SELECT COUNT(*) FROM users WHERE tier='pro'")
+            if "subscription_status" in cols:
+                # Operators with a live Stripe subscription: the paying count
+                out["subscribed"] = one("SELECT COUNT(*) FROM users WHERE subscription_status='active'")
+                out["trialing"] = one("SELECT COUNT(*) FROM users WHERE subscription_status='trialing'")
+            if "created_at" in cols:
+                # created_at is an ISO UTC stamp, so text order is time order
+                now = dt.datetime.now(dt.timezone.utc)
+                edges = [(now - dt.timedelta(days=7 * i)).isoformat() for i in range(weeks + 1)]
+                # newest window first: [last 7 days, the 7 before, ...]
+                out["new_by_week"] = [
+                    one("SELECT COUNT(*) FROM users WHERE created_at > ? AND created_at <= ?",
+                        (edges[i + 1], edges[i]))
+                    for i in range(weeks)
+                ]
+                out["new_7d"] = out["new_by_week"][0]
+        finally:
+            c.close()
+    except Exception as e:
+        out["error"] = e.__class__.__name__
+    out["as_of_utc"] = dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds")
+    return out

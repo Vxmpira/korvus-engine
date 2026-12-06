@@ -738,7 +738,8 @@ def k_event():
 def api_feed_traffic():
     """Server-to-server counts for the BlackCrown admin Board (same X-Intel-Key
     as intel-status): human vs crawler views per page, data-k button clicks,
-    the signup funnel steps, and human visitor sources, last 7 vs prior 7 days."""
+    the signup funnel steps, and human visitor sources, last 7 vs prior 7 days.
+    Also "members": how many accounts exist, as counts only."""
     import hmac
     want = os.getenv("INTEL_STATUS_KEY", "")
     got = request.headers.get("X-Intel-Key", "")
@@ -748,7 +749,10 @@ def api_feed_traffic():
         days = int(request.args.get("days", 14))
     except Exception:
         days = 14
-    return jsonify(traffic.summary(days))
+    out = traffic.summary(days)
+    # registered accounts as counts only, so the Board can show the user total
+    out["members"] = traffic.member_counts(auth.DB_PATH)
+    return jsonify(out)
 
 
 def _fire_signup_beacon():
