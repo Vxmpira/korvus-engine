@@ -1,0 +1,438 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Prop Firm Consistency Rule Explained, With the Math</title>
+<meta name="description" content="How a futures prop firm consistency rule works: the best day formula, what it is measured against, what it blocks, and the cap in MNQ and MES points.">
+<link rel="canonical" href="https://korvus.industries/p/prop-firm-consistency-rule">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+:root{--bg:#07070b;--ink:#e9e7ef;--mute:#9b98a8;--pink:#ff2d8f;--line:rgba(255,255,255,.09);--card:#101018}
+html,body{background:var(--bg);color:var(--ink);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;line-height:1.6;min-height:100%}
+body{position:relative;overflow-x:hidden}
+body::before{content:"";position:fixed;inset:0;z-index:-2;background:radial-gradient(900px 500px at 12% -5%,rgba(255,45,143,.16),transparent 60%),radial-gradient(800px 480px at 95% 10%,rgba(120,80,255,.14),transparent 60%),radial-gradient(700px 500px at 50% 110%,rgba(0,190,220,.10),transparent 60%)}
+body::after{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;background-image:linear-gradient(rgba(255,255,255,.015) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.015) 1px,transparent 1px);background-size:56px 56px;-webkit-mask-image:radial-gradient(ellipse at center,#000 40%,transparent 90%);mask-image:radial-gradient(ellipse at center,#000 40%,transparent 90%)}
+.vignette{position:fixed;inset:0;z-index:-1;pointer-events:none;background:radial-gradient(ellipse at center,transparent 55%,rgba(0,0,0,.65) 100%)}
+.wrap{max-width:1060px;margin:0 auto;padding:0 20px}
+header{display:flex;align-items:center;gap:12px;padding:22px 0;border-bottom:1px solid var(--line)}
+.brand{display:flex;align-items:center;gap:12px;color:var(--ink);text-decoration:none;font-weight:700;letter-spacing:.04em}
+.brand span{font-size:clamp(15px,2.4vw,18px)}
+.brand small{display:block;font-weight:400;color:var(--mute);font-size:12px;letter-spacing:.02em}
+nav{margin-left:auto;display:flex;gap:16px;flex-wrap:wrap}
+nav a{color:var(--mute);text-decoration:none;font-size:14px}
+nav a:hover{color:var(--ink)}
+.hero{padding:56px 0 28px}
+.eyebrow{color:var(--pink);font-size:13px;letter-spacing:.14em;text-transform:uppercase;font-weight:600}
+h1{font-size:clamp(28px,5.2vw,46px);line-height:1.12;margin:12px 0 16px;letter-spacing:-.01em}
+h2{font-size:clamp(21px,3.2vw,29px);margin:44px 0 12px;line-height:1.2}
+h3{font-size:clamp(17px,2.4vw,20px);margin:24px 0 8px}
+.lede{font-size:clamp(16px,2vw,18px);color:var(--mute);max-width:70ch}
+.prose{max-width:72ch}
+.prose p{margin:0 0 16px;color:#d6d3df}
+.prose ul,.prose ol{margin:0 0 16px 22px;color:#d6d3df}
+.prose li{margin-bottom:6px}
+.chips{display:flex;flex-wrap:wrap;gap:10px;margin:20px 0 8px}
+.chip{border:1px solid var(--line);background:var(--card);border-radius:999px;padding:6px 14px;font-size:13px;color:var(--mute)}
+.chip b{color:var(--ink);font-weight:600}
+.formula{background:var(--card);border:1px solid var(--line);border-left:3px solid var(--pink);border-radius:10px;padding:18px 20px;margin:20px 0;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:clamp(14px,2vw,16px);color:var(--ink);overflow-x:auto}
+.formula small{display:block;color:var(--mute);font-family:system-ui,sans-serif;margin-top:8px;font-size:13px}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:clamp(16px,3vw,26px);margin:24px 0}
+.tag{display:inline-block;font-size:12px;color:var(--pink);border:1px solid rgba(255,45,143,.45);border-radius:6px;padding:2px 8px;letter-spacing:.06em;text-transform:uppercase;margin-bottom:12px}
+.table-wrap{width:100%;overflow-x:auto;border-radius:10px;border:1px solid var(--line)}
+table{width:100%;border-collapse:collapse;font-size:clamp(13px,1.8vw,15px);min-width:520px}
+th,td{padding:12px 14px;text-align:left;border-bottom:1px solid var(--line)}
+th{background:rgba(255,255,255,.03);color:var(--mute);font-weight:600;font-size:13px;letter-spacing:.03em}
+td.num{font-variant-numeric:tabular-nums;color:var(--ink)}
+tr:last-child td{border-bottom:0}
+.caption{font-size:13px;color:var(--mute);margin-top:10px}
+.grid{display:grid;grid-template-columns:repeat(2,1fr);gap:16px;margin:20px 0}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:18px}
+.card h3{margin-top:0}
+.card p{color:var(--mute);font-size:15px}
+.bar-viz{display:flex;align-items:flex-end;gap:10px;height:120px;margin:14px 0 6px}
+.bar-viz div{flex:1;background:linear-gradient(180deg,var(--pink),rgba(255,45,143,.2));border-radius:6px 6px 0 0}
+.related{margin:48px 0 0;padding:24px;border:1px solid var(--line);border-radius:14px;background:var(--card)}
+.related ul{list-style:none;display:grid;grid-template-columns:repeat(2,1fr);gap:10px 16px}
+.related a{color:var(--ink);text-decoration:none;border-bottom:1px dashed rgba(255,45,143,.5)}
+.related a:hover{color:var(--pink)}
+.cta{margin:40px 0 20px;padding:28px;border-radius:16px;border:1px solid rgba(255,45,143,.35);background:linear-gradient(135deg,rgba(255,45,143,.12),rgba(120,80,255,.08))}
+.cta p{color:#d6d3df;max-width:66ch}
+.btn{display:inline-block;margin-top:8px;background:var(--pink);color:#0a0a10;font-weight:700;text-decoration:none;padding:12px 22px;border-radius:10px}
+.disclaimer{font-size:13px;color:var(--mute);margin:24px 0 8px;max-width:72ch}
+footer{border-top:1px solid var(--line);margin-top:40px;padding:24px 0 36px;color:var(--mute);font-size:13px}
+footer a{color:var(--mute)}
+@media (max-width:700px){
+  .grid,.related ul{grid-template-columns:1fr}
+  nav{margin-left:0;width:100%}
+  header{flex-wrap:wrap}
+  .hero{padding-top:36px}
+}
+
+/* atmosphere: glows, grid, vignette; owner law, pure css, nothing animated */
+body{position:relative;z-index:0}
+body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;background:
+ radial-gradient(60% 45% at 50% -10%, rgba(232,199,127,.08), transparent 70%),
+ radial-gradient(45% 40% at 88% 88%, rgba(255,45,149,.06), transparent 70%),
+ repeating-linear-gradient(0deg, rgba(255,255,255,.015) 0 1px, transparent 1px 56px),
+ repeating-linear-gradient(90deg, rgba(255,255,255,.015) 0 1px, transparent 1px 56px),
+ radial-gradient(130% 95% at 50% 35%, transparent 55%, rgba(0,0,0,.55) 100%)}
+
+/* tables never bleed the viewport: they scroll inside their own rail */
+.tablewrap{overflow-x:auto;-webkit-overflow-scrolling:touch;margin:1.1rem 0;max-width:100%}
+.tablewrap table{width:100%;min-width:540px;border-collapse:collapse}
+</style>
+</head>
+<body>
+<div class="vignette" aria-hidden="true"></div>
+<div class="wrap">
+<header>
+  <a class="brand" href="/">
+    <svg width="36" height="33" viewBox="0 0 36 33" fill="none" stroke="#ff2d8f" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">
+      <path d="M5 26 L3 10 L12 17 L18 6 L24 17 L33 10 L31 26 Z"/>
+      <line x1="6" y1="30" x2="30" y2="30"/>
+      <circle cx="18" cy="4" r="1.6" fill="#ff2d8f"/>
+    </svg>
+    <span>KORVUS<small>Market intelligence, 24/7</small></span>
+  </a>
+  <nav aria-label="Primary">
+    <a href="/">Home</a>
+    <a href="/lodestone">LodeStone</a>
+    <a href="/login">Log in</a>
+    <a href="/signup">Free account</a>
+  </nav>
+</header>
+
+<section class="hero">
+  <div class="eyebrow">Prop evaluation guide</div>
+  <h1>The Prop Firm Consistency Rule, Explained With the Math</h1>
+  <p class="lede">You hit the profit target and the account still does not pass, or the payout button stays grey. The usual reason is one line in the rules: no single day may be more than a set share of your profit. The share is different at every firm, and so is the thing it is a share of. This guide shows the formula, the two ways firms measure it, what the rule actually blocks, and how small the best day cap is once you turn it into MNQ and MES points. Every figure comes from a firm's own rule page.</p>
+  <div class="chips">
+    <span class="chip"><b>Level:</b> Beginner</span>
+    <span class="chip"><b>Read time:</b> about 8 minutes</span>
+    <span class="chip"><b>Covers:</b> MNQ, MES</span>
+    <span class="chip"><b>Firms read:</b> 6</span>
+    <span class="chip"><b>Rules read:</b> Dec 11th, 2026</span>
+  </div>
+</section>
+
+<article class="prose">
+
+<h2>The short answer</h2>
+<p>A consistency rule limits how much of your profit can come from your single best day. Take your largest winning day, divide it by a total, and the result has to be at or under the firm's percentage. If it is over, the answer on every rule page opened for this guide that addresses it is the same: the account is not failed. You keep trading until smaller days bring the percentage down.</p>
+<p>Three things decide how much the rule costs you:</p>
+<ul>
+  <li><strong>The percentage.</strong> The pages read here range from 20% to 55%. A lower number means more days.</li>
+  <li><strong>What the best day is divided by.</strong> Some firms state the limit against the profit target, which is a fixed number. Others use the total profit you have made so far, which moves every day, losses included.</li>
+  <li><strong>What the rule gates.</strong> At some firms it stands between you and passing the evaluation. At others the evaluation has no such rule and it stands between you and a payout.</li>
+</ul>
+<p>This page is education only. It explains how published rules are built. It does not tell you what to trade, how much to trade or which firm to use, and it is not a substitute for your own firm's current rule page.</p>
+
+<h2>The formula, both directions</h2>
+<div class="formula">consistency % = best day profit &divide; total profit
+  <small>Take Profit Trader's example: a $2,000 best day and $3,100 of total profit is 65%, over a 50% limit.</small>
+</div>
+<div class="formula">total profit needed = best day profit &divide; rule percentage
+  <small>Topstep's example: a $1,800 best day &divide; 0.55 = $3,273. Tradeify's example: a $1,000 best day &divide; 0.20 = $5,000.</small>
+</div>
+<p>The second line is the one that matters after a big day. Your best day is now a fixed number. The only way to shrink its share is to grow the total around it, and each firm's percentage sets how far the total has to grow.</p>
+
+<div class="panel">
+  <span class="tag">Arithmetic</span>
+  <h3 style="margin-top:4px">Total profit a $1,000 best day requires, by rule percentage</h3>
+  <div class="tablewrap"><svg viewBox="0 0 900 340" width="100%" role="img" aria-label="Bar chart. A 1,000 dollar best day requires 5,000 dollars of total profit under a 20 percent rule, 4,000 under 25 percent, 3,333 under 30 percent, 2,857 under 35 percent, 2,500 under 40 percent, 2,000 under 50 percent and 1,818 under 55 percent. In every bar the first 1,000 dollars is the best day and the rest has to come from other days." style="display:block;margin-top:10px;min-width:680px">
+    <text x="10" y="24" fill="#ff2d8f" font-size="13" letter-spacing="1.5" font-family="system-ui,sans-serif">ONE $1,000 BEST DAY, SEVEN RULES</text>
+    <line x1="110" y1="44" x2="110" y2="322" stroke="rgba(255,255,255,.18)"/>
+    <text x="98" y="75" text-anchor="end" fill="#9b98a8" font-size="15" font-family="system-ui,sans-serif">20% rule</text>
+    <rect x="110" y="58" width="600" height="24" rx="4" fill="rgba(255,255,255,.10)" stroke="rgba(255,255,255,.18)"/>
+    <rect x="110" y="58" width="120" height="24" rx="4" fill="#ff2d8f"/>
+    <text x="722" y="75" fill="#e9e7ef" font-size="15" font-weight="700" font-family="system-ui,sans-serif">$5,000 total</text>
+    <text x="98" y="113" text-anchor="end" fill="#9b98a8" font-size="15" font-family="system-ui,sans-serif">25% rule</text>
+    <rect x="110" y="96" width="480" height="24" rx="4" fill="rgba(255,255,255,.10)" stroke="rgba(255,255,255,.18)"/>
+    <rect x="110" y="96" width="120" height="24" rx="4" fill="#ff2d8f"/>
+    <text x="602" y="113" fill="#e9e7ef" font-size="15" font-weight="700" font-family="system-ui,sans-serif">$4,000 total</text>
+    <text x="98" y="151" text-anchor="end" fill="#9b98a8" font-size="15" font-family="system-ui,sans-serif">30% rule</text>
+    <rect x="110" y="134" width="400" height="24" rx="4" fill="rgba(255,255,255,.10)" stroke="rgba(255,255,255,.18)"/>
+    <rect x="110" y="134" width="120" height="24" rx="4" fill="#ff2d8f"/>
+    <text x="522" y="151" fill="#e9e7ef" font-size="15" font-weight="700" font-family="system-ui,sans-serif">$3,333 total</text>
+    <text x="98" y="189" text-anchor="end" fill="#9b98a8" font-size="15" font-family="system-ui,sans-serif">35% rule</text>
+    <rect x="110" y="172" width="343" height="24" rx="4" fill="rgba(255,255,255,.10)" stroke="rgba(255,255,255,.18)"/>
+    <rect x="110" y="172" width="120" height="24" rx="4" fill="#ff2d8f"/>
+    <text x="465" y="189" fill="#e9e7ef" font-size="15" font-weight="700" font-family="system-ui,sans-serif">$2,857 total</text>
+    <text x="98" y="227" text-anchor="end" fill="#9b98a8" font-size="15" font-family="system-ui,sans-serif">40% rule</text>
+    <rect x="110" y="210" width="300" height="24" rx="4" fill="rgba(255,255,255,.10)" stroke="rgba(255,255,255,.18)"/>
+    <rect x="110" y="210" width="120" height="24" rx="4" fill="#ff2d8f"/>
+    <text x="422" y="227" fill="#e9e7ef" font-size="15" font-weight="700" font-family="system-ui,sans-serif">$2,500 total</text>
+    <text x="98" y="265" text-anchor="end" fill="#9b98a8" font-size="15" font-family="system-ui,sans-serif">50% rule</text>
+    <rect x="110" y="248" width="240" height="24" rx="4" fill="rgba(255,255,255,.10)" stroke="rgba(255,255,255,.18)"/>
+    <rect x="110" y="248" width="120" height="24" rx="4" fill="#ff2d8f"/>
+    <text x="362" y="265" fill="#e9e7ef" font-size="15" font-weight="700" font-family="system-ui,sans-serif">$2,000 total</text>
+    <text x="98" y="303" text-anchor="end" fill="#9b98a8" font-size="15" font-family="system-ui,sans-serif">55% rule</text>
+    <rect x="110" y="286" width="218" height="24" rx="4" fill="rgba(255,255,255,.10)" stroke="rgba(255,255,255,.18)"/>
+    <rect x="110" y="286" width="120" height="24" rx="4" fill="#ff2d8f"/>
+    <text x="340" y="303" fill="#e9e7ef" font-size="15" font-weight="700" font-family="system-ui,sans-serif">$1,818 total</text>
+    <rect x="560" y="246" width="16" height="16" rx="3" fill="#ff2d8f"/>
+    <text x="584" y="259" fill="#9b98a8" font-size="14" font-family="system-ui,sans-serif">The $1,000 best day</text>
+    <rect x="560" y="274" width="16" height="16" rx="3" fill="rgba(255,255,255,.10)" stroke="rgba(255,255,255,.18)"/>
+    <text x="584" y="287" fill="#9b98a8" font-size="14" font-family="system-ui,sans-serif">Profit the other days must add</text>
+  </svg></div>
+  <p class="caption">$1,000 divided by each percentage, rounded to the dollar. The 20% row matches the example on Tradeify's consistency rule page. The percentages are ones that appear on the firm pages in the table further down. Arithmetic, not a trading record.</p>
+</div>
+
+<p>Read the top bar against the bottom one. The same $1,000 day needs $4,000 from other days under a 20% rule and $818 under a 55% rule. Two accounts with the same profit target can need very different amounts of further profit because of this one number.</p>
+
+<h2>Two ways firms measure it</h2>
+<div class="grid">
+  <div class="card">
+    <h3>Against the profit target</h3>
+    <p>The limit is a dollar figure you can know before the first trade. Topstep lists a best day under $1,650 on a $50K Trading Combine, which is 55% of its $3,000 target. MyFundedFutures gives $3,000 &divide; 2 = $1,500 for its 50% plans. TradeDay gives $3,000 &times; 30% = $900 on QuickPay.</p>
+  </div>
+  <div class="card">
+    <h3>Against total profit so far</h3>
+    <p>The limit moves with your results. Tradeify measures the biggest day against total profit from day one to the payout request. Take Profit Trader divides the highest profit day by total profit. Under this kind of rule a losing day changes the percentage too.</p>
+  </div>
+  <div class="card">
+    <h3>What happens if you go over the cap</h3>
+    <p>Under the target version, the target grows. Topstep: best day &divide; 0.55 becomes the new profit target. TradeDay: you do not fail the evaluation, but your profit target does increase.</p>
+  </div>
+  <div class="card">
+    <h3>The first day problem</h3>
+    <p>With one profitable day, that day is 100% of your profit. Tradeify's page says this cannot pass, and TradeDay's says early days always show as inconsistent until later profit dilutes them. That is the formula working, not an error.</p>
+  </div>
+</div>
+
+<h2>One account, one target that moves</h2>
+<p>Topstep's Trading Combine page walks through a $50K account with a $3,000 profit target and a 55% line. The ledger below uses its figures.</p>
+
+<div class="panel">
+  <span class="tag">Illustration</span>
+  <h3 style="margin-top:4px">A $50K Trading Combine, $3,000 target, best day measured at 55%</h3>
+  <div class="table-wrap">
+  <div class="tablewrap"><table>
+    <thead>
+      <tr>
+        <th>Best day so far</th>
+        <th>Best day &divide; 0.55</th>
+        <th>Profit target that applies</th>
+        <th>Left to earn on other days</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td class="num">$1,600</td>
+        <td class="num">$2,909</td>
+        <td class="num">$3,000, unchanged</td>
+        <td class="num">$1,400</td>
+      </tr>
+      <tr>
+        <td class="num">$1,650</td>
+        <td class="num">$3,000</td>
+        <td class="num">$3,000, exactly on the line</td>
+        <td class="num">$1,350</td>
+      </tr>
+      <tr>
+        <td class="num">$1,800</td>
+        <td class="num">$3,273</td>
+        <td class="num">$3,273</td>
+        <td class="num">$1,473</td>
+      </tr>
+      <tr>
+        <td class="num">$2,200</td>
+        <td class="num">$4,000</td>
+        <td class="num">$4,000</td>
+        <td class="num">$1,800</td>
+      </tr>
+    </tbody>
+  </table></div>
+  </div>
+  <p class="caption">The $1,600, $1,800 and $2,200 best days, the $1,650 line and the $3,273 and $4,000 targets are on Topstep's "Consistency at Topstep" page. The second and last columns are the same division and a subtraction, rounded to the dollar. Illustration only, not a trading record.</p>
+</div>
+
+<p>Look at the last column. A bigger best day does not get you closer to passing under this rule. Going from a $1,600 best day to a $2,200 one adds $600 of profit and adds $400 to what the other days still owe. Topstep's page says the 55% is a hard line with no buffer and no rounding, that the remaining amount must be earned on a separate day, and that losses do not reset your best day.</p>
+
+<h2>Where a losing day makes it worse</h2>
+<p>When the rule divides by total profit, a red day shrinks the bottom of the fraction. Tradeify's page gives the example: the biggest day is $1,000 and total profit is $1,500, so the figure is 66.7%. A $300 losing day drops the total to $1,200, and the same $1,000 day is now 83.3% of it. Nothing about the best day changed. The account moved further from a payout by losing, and then has to earn the $300 back before it makes progress again.</p>
+<p>The same page shows the way out. A Growth account with $10,000 of total profit and a $4,000 best day sits at 40% against a 35% limit. One more day of $1,500 makes the total $11,500, the figure 34.7%, and the account eligible on that measure.</p>
+
+<h2>Six firms, as published</h2>
+<p>These rows show how the rule is written on each firm's own page. They are not a ranking and not a complete market survey. Only pages that could be opened and read for this guide are included, and each firm sells account types that are not in this table.</p>
+
+<div class="panel">
+  <span class="tag">Reference</span>
+  <h3 style="margin-top:4px">Consistency rules on six firms' own pages, read Dec 11th, 2026</h3>
+  <div class="table-wrap">
+  <div class="tablewrap"><table>
+    <thead>
+      <tr>
+        <th>Firm</th>
+        <th>Percentage on the page</th>
+        <th>What it gates</th>
+        <th>If the best day is over</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td>Topstep</td>
+        <td>55% of the profit target in the Trading Combine. 40% of total net profit in the Express Funded Account</td>
+        <td>Passing the Combine. Payout eligibility on the funded account's consistency path</td>
+        <td>The Combine profit target rises to best day &divide; 0.55. On the funded account the figure resets after a payout request</td>
+      </tr>
+      <tr>
+        <td>MyFundedFutures</td>
+        <td>30% on Rapid end of day. 50% on Rapid intraday and Pro. None on the Builder evaluation or the Pro one day pass. 50% on the Builder simulated funded stage</td>
+        <td>The evaluation, and the Builder simulated funded stage</td>
+        <td>The page says exceeding the target does not breach the account. You trade additional days until it is met</td>
+      </tr>
+      <tr>
+        <td>Tradeify</td>
+        <td>40% on the Select evaluation. 35% on Growth sim funded. Lightning funded bought after Sep 12th, 2025: 20% for the first payout, 25% for the second, 30% after that</td>
+        <td>The Select evaluation. Payout requests on Growth and Lightning. Select funded accounts have no consistency rule</td>
+        <td>No failure and no penalty. A payout request is blocked until the figure is at or under the limit</td>
+      </tr>
+      <tr>
+        <td>TradeDay</td>
+        <td>30% on QuickPay accounts. 45% on FastPass accounts</td>
+        <td>The evaluation</td>
+        <td>Not a failure or a rule breach. The profit target increases to best day &divide; the percentage</td>
+      </tr>
+      <tr>
+        <td>Take Profit Trader</td>
+        <td>One day may not be more than 50% of total profits, on the rule page opened</td>
+        <td>Eligibility for a PRO account</td>
+        <td>The page's example earns more profit until the figure is under 50%. It does not say more than that</td>
+      </tr>
+      <tr>
+        <td>Apex Trader Funding, legacy accounts page only</td>
+        <td>30%: the highest profit day since the last approved payout against total profit at the request</td>
+        <td>Payout requests, until the sixth payout or a transfer to a live account</td>
+        <td>Continue trading until highest profit day &divide; 0.3 is covered</td>
+      </tr>
+    </tbody>
+  </table></div>
+  </div>
+  <p class="caption">Sources: Topstep "Consistency at Topstep", MyFundedFutures "Consistency Rule at MyFundedFutures" (dated Sep 25th, 2026), Tradeify "Rules: Consistency Rule" (dated Oct 17th, 2026), TradeDay "What is the consistency objective?", Take Profit Trader "Be Consistent", Apex Trader Funding "What are the consistency rules for legacy PA and funded accounts". The Apex page is titled for legacy accounts; its rule for accounts sold today was not read and is not shown. Firms change these rules. Your firm's current page for your exact account is the authority, not this table.</p>
+</div>
+
+<p>Notice how different the same word is from row to row. At Topstep and TradeDay the rule is part of passing. At Tradeify's Growth and Lightning accounts it never touches the evaluation and only appears when you ask for money. A trader who learned the rule at one firm does not know it at the next.</p>
+
+<h2>The best day cap in MNQ and MES points</h2>
+<p>A dollar cap means little until it is a distance on your chart. CME sets the Micro E-mini Nasdaq-100 (MNQ) multiplier at $2 and the Micro E-mini S&amp;P 500 (MES) multiplier at $5, so one point is $2 on one MNQ and $5 on one MES.</p>
+
+<div class="formula">points to the cap = best day cap &divide; (point value &times; contracts)
+  <small>Example: $1,500 &divide; ($2 &times; 5 MNQ) = 150 points. Commissions and fees are left out.</small>
+</div>
+
+<div class="panel">
+  <span class="tag">Arithmetic</span>
+  <h3 style="margin-top:4px">Net points in one day that reach three published caps on a $3,000 target</h3>
+  <div class="table-wrap">
+  <div class="tablewrap"><table>
+    <thead>
+      <tr>
+        <th>Best day cap</th>
+        <th>2 MNQ</th>
+        <th>5 MNQ</th>
+        <th>2 MES</th>
+        <th>5 MES</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td>$900, TradeDay QuickPay at 30%</td>
+        <td class="num">225 points</td>
+        <td class="num">90 points</td>
+        <td class="num">90 points</td>
+        <td class="num">36 points</td>
+      </tr>
+      <tr>
+        <td>$1,500, MyFundedFutures at 50%</td>
+        <td class="num">375 points</td>
+        <td class="num">150 points</td>
+        <td class="num">150 points</td>
+        <td class="num">60 points</td>
+      </tr>
+      <tr>
+        <td>$1,650, Topstep Combine at 55%</td>
+        <td class="num">412.5 points</td>
+        <td class="num">165 points</td>
+        <td class="num">165 points</td>
+        <td class="num">66 points</td>
+      </tr>
+    </tbody>
+  </table></div>
+  </div>
+  <p class="caption">Each cap divided by the point value times the contract count, using CME's published multipliers. The caps are the figures on each firm's page for a $3,000 profit target. Net points across all of a day's trades, before commissions. Arithmetic, not a sizing recommendation.</p>
+</div>
+
+<p>These are totals for the whole day, not for one trade. Several trades that each catch a piece of a strong session add up to the same number. For the full walk through of ticks and points, see the <a href="/p/futures-tick-value-explained">tick value guide</a>.</p>
+
+<h2>Why the outsized day is usually not a surprise</h2>
+<p>A best day is the day the market moved furthest in your direction while you were in it. The explainers that rank for this topic treat that day as luck or as a trader pressing a hot run. They leave out the other half: a session where price travels a long way can have a reason attached. Some of those reasons are scheduled, and the <a href="/p/economic-calendar-futures">economic calendar guide</a> covers how to read them. Many firms also write separate rules for those releases, covered in the <a href="/p/prop-firm-news-trading-rules">news trading rules guide</a>. Other reasons are headlines that sit on no calendar at all.</p>
+<p>That matters for this rule in a plain way. The consistency figure is settled by one session. A trader who knows what is on the calendar and can see what the market is reacting to is in a position to recognize that session while it is happening, and to know what a new best day will do to the target or the payout date before the day closes. The arithmetic above is how to work that out. What to do with it is your decision and your firm's rules.</p>
+
+<h2>Six things traders get wrong</h2>
+<div class="grid">
+  <div class="card">
+    <h3>"Breaking it fails the account"</h3>
+    <p>Not on the pages read here. MyFundedFutures says exceeding it does not breach the account, and TradeDay says a large day is not a failure or a rule breach. It costs days, not the account.</p>
+  </div>
+  <div class="card">
+    <h3>"I hit the target, so I passed"</h3>
+    <p>Under Topstep's rule a $2,200 best day turns a $3,000 target into $4,000. The target you were sold is the minimum, not the number that applies after a big day.</p>
+  </div>
+  <div class="card">
+    <h3>"A red day resets my best day"</h3>
+    <p>Topstep's page says losses do not reset it. Where the rule uses total profit, Tradeify's example shows a loss pushing the figure from 66.7% to 83.3%.</p>
+  </div>
+  <div class="card">
+    <h3>"It is the same rule everywhere"</h3>
+    <p>The percentages on six pages run from 20% to 55%, measured against two different things, gating either the evaluation or the payout.</p>
+  </div>
+  <div class="card">
+    <h3>"No rule in the evaluation means no rule"</h3>
+    <p>Tradeify's Growth and Lightning rules apply at the payout request. MyFundedFutures has none on the Builder evaluation and 50% on the Builder simulated funded stage.</p>
+  </div>
+  <div class="card">
+    <h3>"Close to the line is fine"</h3>
+    <p>Topstep says its 55% is not rounded. Tradeify says exactly 20.00% passes a 20% rule. Know whether your firm counts the line itself as a pass.</p>
+  </div>
+</div>
+
+<h2>A routine before any session</h2>
+<ol>
+  <li><strong>Open your firm's consistency page for your exact account type.</strong> Find three things: the percentage, what the best day is divided by, and whether the rule applies to passing, to payouts or to both.</li>
+  <li><strong>Write down your best day so far as a dollar figure,</strong> and divide it by the percentage. That is the total profit the account needs right now.</li>
+  <li><strong>Turn today's cap into points</strong> for the contract and size you trade, with the formula above.</li>
+  <li><strong>Check when the day locks.</strong> Topstep's page puts the Combine best day lock at 3:10 p.m. Central, which is 4:10 p.m. Eastern. Other firms use their own cutoffs.</li>
+  <li><strong>Know what is scheduled and keep an eye on what is not.</strong> When price runs with nothing on the calendar, the first question is what the market is reacting to. <a href="/p/what-moves-es-futures">What moves ES futures</a> covers the usual causes.</li>
+</ol>
+<p>The consistency rule sits next to the loss floor in every rule book, and the two pull in opposite directions: one limits the best day, the other the worst. The floor is covered in the <a href="/p/trailing-drawdown-explained">trailing drawdown guide</a>.</p>
+
+</article>
+
+<section class="related" aria-labelledby="related-title">
+  <h2 id="related-title" style="margin-top:0">Related guides</h2>
+  <ul>
+    <li><a href="/p/trailing-drawdown-explained">Trailing drawdown explained</a></li>
+    <li><a href="/p/prop-firm-news-trading-rules">News trading rules in a prop evaluation</a></li>
+    <li><a href="/p/futures-tick-value-explained">Tick value and point value</a></li>
+    <li><a href="/p/economic-calendar-futures">The economic calendar for futures traders</a></li>
+    <li><a href="/p/what-moves-es-futures">What moves ES futures</a></li>
+    <li><a href="/p/paper-trade-futures">How to paper trade index futures</a></li>
+  </ul>
+</section>
+
+<section class="cta" aria-labelledby="cta-title">
+  <h2 id="cta-title" style="margin-top:0">One session sets your best day. Know what that session is reacting to</h2>
+  <p>The rule page tells you how your best day is counted. It does not tell you why price is running today. Korvus runs a 24/7 market intelligence terminal for index futures traders, and a free Observer account includes the scored news feed, with impact and direction on each item, so you can see what the market is reacting to while you learn the rules of your account. No cost and no card. Judge the output yourself.</p>
+  <a class="btn" href="/signup">Create a free Observer account</a>
+</section>
+
+<p class="disclaimer">Education only. Nothing on this page is trading advice, a recommendation to buy or sell any instrument, to trade any size or to use any firm, or a promise of any profit or result. Futures trading involves substantial risk of loss and is not suitable for everyone. Prop firm rules are set by each firm and can change at any time; confirm the current rule for your account type with the firm before relying on anything here. Korvus is not affiliated with the firms named, and their names are used only to cite their published rules.</p>
+
+<footer>
+  <p>&copy; BlackCrownVxJ LLC. <a href="/legal">Legal</a> &middot; <a href="/">korvus.industries</a></p>
+</footer>
+</div>
+</body>
+</html>
