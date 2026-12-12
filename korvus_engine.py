@@ -54,7 +54,13 @@ REDDIT_USER_AGENT   = os.getenv("REDDIT_USER_AGENT", "korvus-engine/0.1 by Black
 NEWS_PROVIDER = os.getenv("NEWS_PROVIDER", "benzinga")
 
 # Which Claude model does the summarizing. Haiku = fast + cheap, ideal here.
-CLAUDE_MODEL = "claude-haiku-4-5"
+CLAUDE_MODEL = os.getenv("KORVUS_MODEL", "claude-haiku-5-5")  # was claude-haiku-4-5
+
+# Credit saver: only items that pass the keyword gate reach the model, at most
+# KORVUS_LLM_DAILY_CAP a day. Everything else gets a free rule-based score.
+from korvus_prefilter import Gate, rule_score, is_credit_error
+GATE = Gate(daily_llm_cap=int(os.getenv("KORVUS_LLM_DAILY_CAP", "150")))
+ARTICLE_CHARS = int(os.getenv("KORVUS_ARTICLE_CHARS", "6000"))
 
 # How often the --loop mode runs (minutes)
 POLL_MINUTES = int(os.getenv("POLL_MINUTES", "5"))
@@ -790,13 +796,13 @@ def score_with_claude(client, item: dict, _retry: bool = True) -> Optional[dict]
         f"HEADLINE: {item['headline']}\n"
         f"BODY: {item.get('raw_text','')}"
     )
-    art = (item.get("article_text") or "").strip()
+    art = (item.get("article_text") or "").strip()[:ARTICLE_CHARS]
     if art:
         user_blob += f"\n\nARTICLE (full text, fetched from the source):\n{art}"
     try:
         resp = client.messages.create(
             model=CLAUDE_MODEL,
-            max_tokens=2200,
+            max_tokens=int(os.getenv("KORVUS_MAX_TOKENS", "1200")),
             system=sys_prompt,
             messages=[{"role": "user", "content": user_blob}],
         )
@@ -843,6 +849,8 @@ def score_with_claude(client, item: dict, _retry: bool = True) -> Optional[dict]
         if _retry and transient:
             time.sleep(8)
             return score_with_claude(client, item, _retry=False)
+        if is_credit_error(e):
+            GATE.mark_out_of_credit()  # no more model calls today; rules take over
         print(f"    [claude] error: {e}")
         return None
 
@@ -860,15 +868,19 @@ def process_unscored(conn, client, limit: int = 40):
         item = dict(row)
         # pull the real article body for wire stories so the detail view can
         # summarize the piece itself; social posts ARE the content already.
-        if item.get("source") == "wire":
-            item["article_text"] = fetch_article_text(item.get("url") or "")
-        result = score_with_claude(client, item)
+        use_model, why = GATE.should_call_model(item)
+        result = None
+        if use_model:
+            if item.get("source") == "wire":
+                item["article_text"] = fetch_article_text(item.get("url") or "")
+            result = score_with_claude(client, item)
         if result is None:
-            continue
+            result = rule_score(item)  # free score: gate said no, or the model failed
         save_score(conn, item["id"], result)
         # Fire a one-time email alert to opted-in Pro members on genuine
         # high-impact events. Wrapped so a mail hiccup never breaks scoring.
-        if result["impact"] == "high" and not result.get("noise"):
+        # member email alerts only on a model read, never on a keyword guess
+        if result["impact"] == "high" and not result.get("noise") and result.get("scorer") != "rules":
             try:
                 auth.send_high_impact_alert({
                     "headline":    item.get("headline", ""),
@@ -895,11 +907,9 @@ def run_once():
     print(f"\n=== KORVUS pass @ {dt.datetime.now().strftime('%I:%M:%S %p')} ===")
     t0 = time.time()
     if not ANTHROPIC_API_KEY:
-        print("  !! ANTHROPIC_API_KEY is missing - add it to .env. Aborting pass.")
-        _write_status({"ok": False, "last_error": "ANTHROPIC_API_KEY missing"})
-        return
-
-    client = anthropic.Anthropic(api_key=ANTHROPIC_API_KEY)
+        print("  !! ANTHROPIC_API_KEY missing: scoring with rules only this pass.")
+        GATE.mark_out_of_credit()
+    client = anthropic.Anthropic(api_key=ANTHROPIC_API_KEY or "none")
     conn = db_connect()
 
     # 1) gather from all sources

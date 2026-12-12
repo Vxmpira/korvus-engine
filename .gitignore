@@ -24,3 +24,4 @@ compass_universe.json.tmp
 # Discord feed memories (what each feed has already posted)
 truth_posted.json
 truth_posted.json.tmp
+korvus_gate_state.json
