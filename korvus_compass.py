@@ -1982,6 +1982,11 @@ def run_forever():
     print(f"  [compass] crawler started: SEC budget {SEC_RPS:g}/s, live prices {'ON' if LIVE else 'off'}, "
           f"filing feed every 60s, main pass every {TICK_SECONDS}s")
     _loop("heartbeat", lambda: 15, lambda: meta_set("heartbeat", iso()))
+    try:                                           # the crypto board rides along (own DB, own pace)
+        import korvus_crypto
+        korvus_crypto.start(_stop)
+    except Exception as e:
+        print(f"  [compass] crypto board did not start: {e}")
     _loop("feed", lambda: 60 if edgar._edgar_open_now() else 300, job_feed)
     if LIVE:
         first = [True]

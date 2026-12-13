@@ -995,6 +995,11 @@
       <svg class="ic-lock" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="9.5" rx="2"/><path d="M8.2 11V8a3.8 3.8 0 0 1 7.6 0v3"/></svg>
       Compass
     </a>
+    <a class="ownerbtn compass" href="/upgrade?from=crypto" id="cryptoBtn" title="Korvus Crypto Compass: the crypto setups board" style="display:none;">
+      <svg class="ic-open" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.5 7.5h4a2.2 2.2 0 0 1 0 4.4h-4zM9.5 11.9h4.6a2.3 2.3 0 0 1 0 4.6H9.5zM9.5 7.5v9M11 6v1.5M11 16.5V18"/></svg>
+      <svg class="ic-lock" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="9.5" rx="2"/><path d="M8.2 11V8a3.8 3.8 0 0 1 7.6 0v3"/></svg>
+      Crypto
+    </a>
     <a class="ownerbtn admin" href="/admin" id="adminBtn" title="Admin (owner only)" style="display:none;">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 13.5a1.7 1.7 0 0 0 .34 1.87l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.7 1.7 0 0 0-1.87-.34 1.7 1.7 0 0 0-1 1.56V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.12-1.56 1.7 1.7 0 0 0-1.87.34l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.7 1.7 0 0 0 .34-1.87 1.7 1.7 0 0 0-1.56-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.56-1.12 1.7 1.7 0 0 0-.34-1.87l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.7 1.7 0 0 0 1.87.34H10a1.7 1.7 0 0 0 1-1.56V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.56 1.7 1.7 0 0 0 1.87-.34l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.7 1.7 0 0 0-.34 1.87V10a1.7 1.7 0 0 0 1.56 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>
       Admin
@@ -1018,6 +1023,9 @@
       <a class="mi" href="/upgrade?from=compass" id="miCompass" style="display:none;">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M15.6 8.4l-2 5.2-5.2 2 2-5.2z"/></svg>
         <span id="miCompassLabel">Compass</span></a>
+      <a class="mi" href="/upgrade?from=crypto" id="miCrypto" style="display:none;">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.5 7.5h4a2.2 2.2 0 0 1 0 4.4h-4zM9.5 11.9h4.6a2.3 2.3 0 0 1 0 4.6H9.5zM9.5 7.5v9"/></svg>
+        <span id="miCryptoLabel">Crypto</span></a>
       <a class="mi owner" href="/admin" id="miAdmin" style="display:none;">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.8v3M12 18.2v3M2.8 12h3M18.2 12h3M5.5 5.5l2.1 2.1M16.4 16.4l2.1 2.1M5.5 18.5l2.1-2.1M16.4 7.6l2.1-2.1"/></svg>
         Admin Console</a>
@@ -1989,6 +1997,22 @@ async function loadMe(){
         if(mc) mc.href = href;
         if(ml) ml.textContent = pro ? 'Compass' : 'Compass \uD83D\uDD12 Operator';
       })();
+      // Korvus Crypto Compass: same pattern. /crypto and /api/crypto/* enforce
+      // the tier server-side; this only shows the button open or locked.
+      (function(){
+        var open = (me.crypto !== undefined) ? !!me.crypto : ((me.compass !== undefined) ? !!me.compass : (USER_TIER === 'pro'));
+        var cb = document.getElementById('cryptoBtn'), mc = document.getElementById('miCrypto');
+        var ml = document.getElementById('miCryptoLabel');
+        var href = open ? '/crypto' : '/upgrade?from=crypto';
+        if(cb){
+          cb.href = href; cb.style.display = 'inline-flex';
+          cb.classList.toggle('locked', !open);
+          cb.title = open ? 'Korvus Crypto Compass: the crypto setups board'
+                          : 'Korvus Crypto Compass is an Operator feature. Tap to unlock.';
+        }
+        if(mc) mc.href = href;
+        if(ml) ml.textContent = open ? 'Crypto' : 'Crypto \uD83D\uDD12 Operator';
+      })();
       // Owner-only Admin, exclusive to the Vxmpira.N account. Gated on the server's
       // is_owner flag (TRADOVATE_OWNER), with the username as an explicit fallback.
       // The button is cosmetic; /admin enforces its own server-side gate.
@@ -2024,7 +2048,7 @@ async function loadMe(){
 // The header buttons stay the single source of truth; the menu just reflects
 // their inline display so owner and tier gating never needs a second code path.
 function syncMobileMenu(){
-  var map = {acctBtn:'miAccount', goProBtn:'miGoPro', compassBtn:'miCompass',
+  var map = {acctBtn:'miAccount', goProBtn:'miGoPro', compassBtn:'miCompass', cryptoBtn:'miCrypto',
              adminBtn:'miAdmin', logoutBtn:'miLogout'};
   Object.keys(map).forEach(function(src){
     var a = document.getElementById(src), b = document.getElementById(map[src]);
