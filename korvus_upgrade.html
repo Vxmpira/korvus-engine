@@ -178,6 +178,7 @@ const st = params.get('status');
 if(st === 'success') banner('ok', 'Welcome to Pro, your terminal goes live during US market hours (9:30 AM–4:00 PM ET). Outside those hours the price panels show a CLOSED state.');
 else if(st === 'cancel') banner('info', "Checkout canceled, you weren't charged.");
 else if(params.get('from') === 'compass') banner('info', 'Korvus Compass, the long-term investing board, is part of Operator. Upgrade to open it.');
+else if(params.get('from') === 'crypto') banner('info', 'Korvus Crypto Compass, the crypto setups board, is part of Operator. Upgrade to open it.');
 
 function fmtDate(iso){
   try{ return new Date(iso).toLocaleDateString(undefined,{year:'numeric',month:'short',day:'numeric'}); }

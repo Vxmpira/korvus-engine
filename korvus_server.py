@@ -1309,6 +1309,7 @@ def api_me():
                             or (u.get("username") in ADMIN_USERNAMES))),
                         "preview_free": _free_preview(),
                         "compass": _is_operator(),
+                        "crypto": _crypto_open(),
                         "billing_enabled": billing.billing_enabled(),
                         "price_display": billing.price_display(),
                         "yearly_enabled": billing.yearly_enabled(),
@@ -1409,6 +1410,69 @@ def api_compass_events():
     except ValueError:
         limit = 80
     return jsonify({"events": compass.api_events(limit, request.args.get("symbol", ""))})
+
+
+# ---------------------------------------------------------------------------
+# KORVUS CRYPTO COMPASS: the crypto setups board (Operator feature, same gate
+# as the Compass). CRYPTO_FREE=1 opens it to every signed-in member.
+# ---------------------------------------------------------------------------
+_crypto_cache = {"at": 0.0, "data": None}
+
+
+def _crypto_open() -> bool:
+    if os.getenv("CRYPTO_FREE", "0").strip().lower() in ("1", "true", "yes", "on"):
+        return bool(current_user.is_authenticated)
+    return _is_operator()
+
+
+@app.route("/crypto")
+@login_required
+def crypto_page():
+    if not _crypto_open():
+        return redirect("/upgrade?from=crypto")
+    return send_from_directory(HERE, "korvus_crypto.html")
+
+
+def _crypto_gate():
+    if not current_user.is_authenticated:
+        return jsonify({"error": "login_required"}), 401
+    if not _crypto_open():
+        return jsonify({"error": "operator_required", "upgrade": "/upgrade?from=crypto"}), 403
+    return None
+
+
+@app.route("/api/crypto/list")
+def api_crypto_list():
+    blocked = _crypto_gate()
+    if blocked:
+        return blocked
+    import time as _t
+    import korvus_crypto as crypto
+    if not _crypto_cache["data"] or _t.time() - _crypto_cache["at"] > 60:
+        _crypto_cache["data"] = crypto.api_list()
+        _crypto_cache["at"] = _t.time()
+    return jsonify(_crypto_cache["data"])
+
+
+@app.route("/api/crypto/coin/<cid>")
+def api_crypto_coin(cid):
+    blocked = _crypto_gate()
+    if blocked:
+        return blocked
+    import korvus_crypto as crypto
+    d = crypto.api_coin(cid)
+    if not d:
+        return jsonify({"error": "not_found"}), 404
+    return jsonify(d)
+
+
+@app.route("/api/crypto/record")
+def api_crypto_record():
+    blocked = _crypto_gate()
+    if blocked:
+        return blocked
+    import korvus_crypto as crypto
+    return jsonify(crypto.api_record())
 
 
 @app.route("/account")

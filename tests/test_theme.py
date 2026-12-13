@@ -15,7 +15,7 @@ srv.app.config["TESTING"] = True
 PAGES = {"korvus_login.html": "auth", "korvus_signup.html": "auth", "korvus_forgot.html": "auth",
          "korvus_reset.html": "auth", "korvus_account.html": "account", "korvus_upgrade.html": "upgrade",
          "korvus_lodestone.html": "lodestone", "korvus_legal.html": "legal", "korvus_dashboard.html": "terminal",
-         "korvus_compass.html": "compass", "korvus_forex_calendar.html": "forex", "admin.html": "admin"}
+         "korvus_compass.html": "compass", "korvus_crypto.html": "compass", "korvus_forex_calendar.html": "forex", "admin.html": "admin"}
 
 
 def read(name):
