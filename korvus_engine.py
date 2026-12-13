@@ -59,7 +59,15 @@ CLAUDE_MODEL = os.getenv("KORVUS_MODEL", "claude-haiku-5-5")  # was claude-haiku
 # Credit saver: only items that pass the keyword gate reach the model, at most
 # KORVUS_LLM_DAILY_CAP a day. Everything else gets a free rule-based score.
 from korvus_prefilter import Gate, rule_score, is_credit_error
-GATE = Gate(daily_llm_cap=int(os.getenv("KORVUS_LLM_DAILY_CAP", "150")))
+# Crown: the same desk prompt through OpenRouter (a free model works) when the
+# Anthropic balance is out, or first when KORVUS_SCORER=crown
+CROWN_BASE  = (os.getenv("CROWN_API_BASE", "https://openrouter.ai/api/v1") or "").rstrip("/")
+CROWN_KEY   = os.getenv("CROWN_API_KEY", "") or os.getenv("OPENROUTER_API_KEY", "")
+CROWN_MODEL = os.getenv("KORVUS_CROWN_MODEL", "") or os.getenv("CROWN_MODEL", "")
+CROWN_READY = bool(CROWN_KEY and CROWN_MODEL)
+GATE = Gate(daily_llm_cap=int(os.getenv("KORVUS_LLM_DAILY_CAP", "150")),
+            crown_cap=int(os.getenv("KORVUS_CROWN_DAILY_CAP", "45")) if CROWN_READY else 0,
+            crown_first=os.getenv("KORVUS_SCORER", "claude").lower() == "crown")
 ARTICLE_CHARS = int(os.getenv("KORVUS_ARTICLE_CHARS", "6000"))
 
 # How often the --loop mode runs (minutes)
@@ -824,6 +832,22 @@ def score_with_claude(client, item: dict, _retry: bool = True) -> Optional[dict]
                 return score_with_claude(client, item, _retry=False)
             print(f"    [claude] unparseable JSON for: {item['headline'][:50]}")
             return None
+        return _normalize_read(data)
+    except Exception as e:
+        msg = str(e).lower()
+        transient = ("529" in msg or "overloaded" in msg
+                     or "429" in msg or "rate limit" in msg or "rate_limit" in msg)
+        if _retry and transient:
+            time.sleep(8)
+            return score_with_claude(client, item, _retry=False)
+        if is_credit_error(e):
+            GATE.mark_out_of_credit()  # no more model calls today; rules take over
+        print(f"    [claude] error: {e}")
+        return None
+
+
+def _normalize_read(data: dict) -> dict:
+    if True:
         # normalize / clamp
         data["impact"] = data.get("impact", "low") if data.get("impact") in ("high","med","low") else "low"
         data["direction"] = data.get("direction") if data.get("direction") in ("bull","bear","neut") else "neut"
@@ -841,17 +865,62 @@ def score_with_claude(client, item: dict, _retry: bool = True) -> Optional[dict]
         data["impact_desc"] = _plain(data.get("impact_desc"))
         data["noise"] = bool(data.get("noise", False))
         data.update(_structured(data, _plain))
+        # keep only instruments Korvus watches, so a model can't tag anything else
+        data["instruments"] = [i for i in data["instruments"] if i in WATCHED_INSTRUMENTS][:3]
+        return data
+
+
+def _read_blob(item: dict) -> str:
+    user_blob = (
+        f"SOURCE: {item['source']} ({item.get('source_name','')})\n"
+        f"HEADLINE: {item['headline']}\n"
+        f"BODY: {item.get('raw_text','')}"
+    )
+    art = (item.get("article_text") or "").strip()[:ARTICLE_CHARS]
+    if art:
+        user_blob += f"\n\nARTICLE (full text, fetched from the source):\n{art}"
+    return user_blob
+
+
+def score_with_crown(item: dict, _retry: bool = True) -> Optional[dict]:
+    """The same desk prompt and checks as score_with_claude, through OpenRouter."""
+    if not CROWN_READY:
+        return None
+    sys_prompt = SYSTEM_PROMPT.replace("{INSTRUMENTS}", ", ".join(WATCHED_INSTRUMENTS))
+    try:
+        r = requests.post(
+            f"{CROWN_BASE}/chat/completions",
+            headers={"Authorization": f"Bearer {CROWN_KEY}", "Content-Type": "application/json",
+                     "HTTP-Referer": "https://korvus.industries", "X-Title": "Korvus News"},
+            json={"model": CROWN_MODEL, "max_tokens": int(os.getenv("KORVUS_MAX_TOKENS", "1200")) + 600,
+                  "temperature": 0.2,
+                  "messages": [{"role": "system", "content": sys_prompt + "\nReturn ONLY the JSON object, nothing before or after it."},
+                               {"role": "user", "content": _read_blob(item)}]},
+            timeout=int(os.getenv("CROWN_TIMEOUT", "90")),
+        )
+        if r.status_code == 429 and _retry:
+            time.sleep(20)
+            return score_with_crown(item, _retry=False)
+        body = r.json() if r.headers.get("content-type", "").startswith("application/json") else {}
+        if r.status_code != 200 or body.get("error"):
+            print(f"    [crown] HTTP {r.status_code}: {str(body.get('error'))[:140]}")
+            return None
+        text = ((body.get("choices") or [{}])[0].get("message") or {}).get("content") or ""
+        text = re.sub(r"(?is)<think>.*?</think>", "", text)
+        blob = _extract_json(text)
+        if blob is None:
+            if _retry:
+                return score_with_crown(item, _retry=False)
+            print(f"    [crown] no JSON for: {item['headline'][:50]}")
+            return None
+        data = _normalize_read(json.loads(blob, strict=False))
+        if not data.get("impact_desc") or len(data["impact_desc"]) < 120:
+            print(f"    [crown] read too thin, using rules: {item['headline'][:50]}")
+            return None
+        data["scorer"] = "crown"
         return data
     except Exception as e:
-        msg = str(e).lower()
-        transient = ("529" in msg or "overloaded" in msg
-                     or "429" in msg or "rate limit" in msg or "rate_limit" in msg)
-        if _retry and transient:
-            time.sleep(8)
-            return score_with_claude(client, item, _retry=False)
-        if is_credit_error(e):
-            GATE.mark_out_of_credit()  # no more model calls today; rules take over
-        print(f"    [claude] error: {e}")
+        print(f"    [crown] error: {e.__class__.__name__}: {str(e)[:140]}")
         return None
 
 
@@ -863,7 +932,8 @@ def process_unscored(conn, client, limit: int = 40):
     if not rows:
         print("  [brain] nothing new to score")
         return
-    print(f"  [brain] scoring {len(rows)} item(s) with {CLAUDE_MODEL}...")
+    print(f"  [brain] scoring {len(rows)} item(s) with {CLAUDE_MODEL}"
+          f"{', Crown ' + CROWN_MODEL + ' as backup' if CROWN_READY else ''}...")
     for row in rows:
         item = dict(row)
         # pull the real article body for wire stories so the detail view can
@@ -873,14 +943,21 @@ def process_unscored(conn, client, limit: int = 40):
         if use_model:
             if item.get("source") == "wire":
                 item["article_text"] = fetch_article_text(item.get("url") or "")
-            result = score_with_claude(client, item)
+            if why.startswith("crown"):
+                result = score_with_crown(item)
+                time.sleep(3.5)  # OpenRouter free models allow 20 requests a minute
+            else:
+                result = score_with_claude(client, item)
+                if result is None and GATE.crown_backup(item):
+                    result = score_with_crown(item)
+                    time.sleep(3.5)
         if result is None:
             result = rule_score(item)  # free score: gate said no, or the model failed
         save_score(conn, item["id"], result)
         # Fire a one-time email alert to opted-in Pro members on genuine
         # high-impact events. Wrapped so a mail hiccup never breaks scoring.
         # member email alerts only on a model read, never on a keyword guess
-        if result["impact"] == "high" and not result.get("noise") and result.get("scorer") != "rules":
+        if result["impact"] == "high" and not result.get("noise") and result.get("scorer") not in ("rules", "crown"):
             try:
                 auth.send_high_impact_alert({
                     "headline":    item.get("headline", ""),

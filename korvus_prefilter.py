@@ -91,8 +91,11 @@ def is_credit_error(err: Exception | str) -> bool:
 class Gate:
     """Keeps a small memory of recent headlines and today's model calls."""
 
-    def __init__(self, daily_llm_cap: int = 150, state_path: str | None = None):
+    def __init__(self, daily_llm_cap: int = 150, state_path: str | None = None,
+                 crown_cap: int = 0, crown_first: bool = False):
         self.daily_llm_cap = daily_llm_cap
+        self.crown_cap = crown_cap          # free-model reads a day through OpenRouter (0 = off)
+        self.crown_first = crown_first      # KORVUS_SCORER=crown: use Crown before Claude
         self.state_path = state_path or os.getenv("KORVUS_GATE_STATE", "korvus_gate_state.json")
         self.state = self._load()
         self.out_of_credit_until = None
@@ -116,7 +119,7 @@ class Gate:
         today = dt.datetime.now(dt.timezone.utc).astimezone(
             dt.timezone(dt.timedelta(hours=-5))).strftime("%Y-%m-%d")
         if self.state.get("day") != today:
-            self.state = {"day": today, "calls": 0, "recent": self.state.get("recent", [])}
+            self.state = {"day": today, "calls": 0, "crown_calls": 0, "recent": self.state.get("recent", [])}
             self.out_of_credit_until = None
 
     def mark_out_of_credit(self):
@@ -133,13 +136,12 @@ class Gate:
         return dup
 
     def should_call_model(self, item: dict) -> tuple[bool, str]:
-        """(True, reason) when this item deserves a Claude call."""
+        """(True, reason) when this item deserves a model read. A reason that
+        starts with "crown" means read it with the free OpenRouter model."""
         self._roll_day()
         text = _norm(f"{item.get('headline','')} {item.get('raw_text','')}")
         source = (item.get("source") or "").lower()
         try:
-            if self.out_of_credit_until == self.state.get("day"):
-                return False, "no credit today"
             if self.is_duplicate(item.get("headline", "")):
                 return False, "duplicate story"
             high = _hits(text, HIGH_WORDS)
@@ -147,15 +149,34 @@ class Gate:
                 return False, "social item without a high-impact word"
             if not _hits(text, MARKET_WORDS):
                 return False, "no market words"
-            if self.state["calls"] >= self.daily_llm_cap:
-                return False, "daily model cap reached"
-            # under the cap, med and high items go to the model, the rest are rule scored
             if not high and not _hits(text, MED_WORDS):
                 return False, "low impact by keywords"
-            self.state["calls"] += 1
-            return True, "high" if high else "med"
+            level = "high" if high else "med"
+            claude_ok = (self.out_of_credit_until != self.state.get("day")
+                         and self.state.get("calls", 0) < self.daily_llm_cap)
+            crown_used = self.state.get("crown_calls", 0)
+            # keep the last 40% of the free reads for high-impact stories
+            crown_ok = self.crown_cap > 0 and (
+                crown_used < self.crown_cap * 0.6 or (high and crown_used < self.crown_cap))
+            if claude_ok and not (self.crown_first and crown_ok):
+                self.state["calls"] = self.state.get("calls", 0) + 1
+                return True, level
+            if crown_ok:
+                self.state["crown_calls"] = crown_used + 1
+                return True, f"crown {level}"
+            return False, "no credit today" if not claude_ok else "daily model cap reached"
         finally:
             self._save()
+
+    def crown_backup(self, item: dict) -> bool:
+        """After a failed Claude read: may this item use a free Crown read instead?"""
+        self._roll_day()
+        used = self.state.get("crown_calls", 0)
+        if self.crown_cap <= 0 or used >= self.crown_cap:
+            return False
+        self.state["crown_calls"] = used + 1
+        self._save()
+        return True
 
 
 # words that undo a scare word just before it: "avoided a shutdown", "averts default"
@@ -163,23 +184,45 @@ NEGATORS = ["avoid", "avoids", "avoided", "avert", "averts", "averted", "end", "
             "ending", "lift", "lifts", "lifted", "delay", "delays", "delayed", "pause", "pauses",
             "paused", "suspend", "suspends", "suspended", "no", "without", "eases", "eased", "rules out"]
 
-# member-facing context lines, by what the story is about (first match wins)
+# member-facing desk notes by story type (first match wins):
+# (words, what it is, how it reaches futures, base rate, what to watch)
 CONTEXT = [
     (["shutdown", "default", "debt ceiling", "budget", "spending bill", "stopgap"],
-     "Washington funding fights move index futures through risk appetite: a deal tends to calm markets, a lapse adds volatility."),
+     "This is a US fiscal policy story, broad macro rather than a single company.",
+     "It reaches ES and NQ through risk appetite and, if a lapse drags on, through delayed economic data and Treasury yields.",
+     "Funding deadlines usually move index futures only briefly; past shutdowns did little lasting damage to the S&P 500, and a deal tends to remove a small risk discount.",
+     "Watch the funding deadline date, Treasury yields and the VIX for confirmation."),
     (["fomc", "fed decision", "rate decision", "rate hike", "rate cut", "powell", "fed speaker", "minutes", "fed"],
-     "Fed headlines move rate expectations, which drive ES and NQ. Treasury yields and the dollar usually confirm the move."),
+     "This is a Federal Reserve story, the top tier of macro drivers for index futures.",
+     "It works through rate expectations: lower expected rates tend to lift long-duration tech and the Nasdaq most, higher expected rates do the reverse.",
+     "Fed decisions and Powell remarks are among the most reliable movers of ES and NQ, with the biggest moves around the statement and press conference.",
+     "Watch the 2-year Treasury yield, fed funds futures pricing and the dollar index to confirm the read."),
     (["cpi", "core pce", "pce", "ppi", "nonfarm", "payrolls", "jobs report", "gdp", "retail sales", "ism", "pmi",
       "jobless claims", "consumer sentiment", "housing starts", "durable goods"],
-     "Economic data moves futures on the gap between the actual number and the forecast, mostly right around the release."),
+     "This is a US economic data story.",
+     "Data moves futures through the gap between the actual number and the forecast, which shifts rate expectations within minutes of the release.",
+     "CPI and payrolls are the data releases most likely to move ES and NQ sharply; second-tier data usually moves them far less.",
+     "Watch the actual versus consensus figure, the 2-year yield and whether the first move holds past the first 15 minutes."),
     (["tariff", "sanction", "war", "invasion", "missile", "ceasefire"],
-     "Trade and geopolitical headlines move futures through risk sentiment. Oil and gold often react first."),
+     "This is a trade or geopolitical story.",
+     "It reaches index futures through risk sentiment and through oil, the dollar and supply-chain costs.",
+     "Broad tariffs and military escalation have produced some of the sharpest index futures selloffs; narrow or expected measures often fade quickly.",
+     "Watch crude oil, gold and the VIX, which often react before equity futures."),
     (["opec", "crude", "oil", "eia", "brent", "wti"],
-     "Oil moves feed inflation expectations and energy stocks, and reach index futures through both."),
+     "This is an energy market story.",
+     "Oil reaches index futures through inflation expectations, energy stock weight and consumer spending.",
+     "Routine inventory and OPEC headlines rarely move ES and NQ much unless crude itself moves several percent.",
+     "Watch the size of the crude move and whether energy stocks lead or lag."),
     (["earnings", "guidance", "revenue", "beats", "misses", "buyback", "merger", "acquisition"],
-     "Company news reaches index futures mostly through the megacap names that weigh most in the Nasdaq and S&P."),
+     "This is a company-level story.",
+     "It reaches index futures mainly through index weight: only the largest names, like the megacap tech stocks, move the Nasdaq and S&P on their own.",
+     "Single-company news outside the largest names is usually low impact for broad index futures.",
+     "Watch the stock's move after hours or premarket and whether peers move with it."),
     (["yields", "10-year", "treasury auction", "treasury", "bond"],
-     "Rising yields tend to weigh on growth stocks and the Nasdaq; falling yields tend to help them."),
+     "This is a rates market story.",
+     "Treasury yields set the discount rate for stocks: rising yields tend to weigh on growth stocks and the Nasdaq, falling yields tend to help them.",
+     "Fast moves in the 10-year yield are a common driver of NQ underperforming or outperforming ES.",
+     "Watch the 10-year and 2-year yields and the auction results if one is due."),
 ]
 DIR_WORDS = {"bull": "leans bullish", "bear": "leans bearish", "neut": "has no clear direction yet"}
 MACRO_DEFAULT = ["ES", "NQ"]  # broad macro headlines touch both index futures
@@ -228,10 +271,10 @@ def rule_score(item: dict) -> dict:
     noise = impact == "low" and not instruments
     confidence = 35 if impact == "high" else 25 if impact == "med" else 10
 
-    context = ""
-    for words, line in CONTEXT:
+    note = None
+    for words, *parts in CONTEXT:
         if _hits(text, words):
-            context = line
+            note = parts
             break
     lead = _first_sentence(raw) if raw and _norm(raw)[:60] != _norm(headline)[:60] else ""
     summary = lead or headline[:220]
@@ -241,10 +284,13 @@ def rule_score(item: dict) -> dict:
         if r not in roots:
             roots.append(r)
     sides = " and ".join(roots[:2]) if roots else "index futures"
-    impact_desc = " ".join(x for x in [
-        context,
-        f"Korvus quick read: {impact} impact, {DIR_WORDS[direction]} for {sides}.",
-    ] if x)
+    read = f"Korvus read: {impact} impact, {DIR_WORDS[direction]} for {sides}."
+    if note:
+        what, how, base, watch = note
+        impact_desc = " ".join([what, how, base, read, watch])
+    else:
+        watch = ""
+        impact_desc = f"{read} No clear macro channel to index futures was found in this story."
     return {
         "summary": summary,
         "article_summary": "",
@@ -258,7 +304,7 @@ def rule_score(item: dict) -> dict:
         "company": "",
         "facts": [],
         "key_points": [],
-        "watch": "",
+        "watch": watch,
         "scorer": "rules",
     }
 
@@ -269,13 +315,14 @@ def rescore_rule_rows(db_path: str) -> int:
     import json, sqlite3
     conn = sqlite3.connect(db_path)
     conn.row_factory = sqlite3.Row
-    rows = conn.execute("SELECT id, headline, raw_text FROM items WHERE impact_desc LIKE 'Rule read (no model)%'").fetchall()
+    rows = conn.execute("SELECT id, headline, raw_text FROM items WHERE impact_desc LIKE 'Rule read (no model)%' "
+                        "OR impact_desc LIKE '%Korvus quick read:%'").fetchall()
     for r in rows:
         res = rule_score(dict(r))
         conn.execute(
-            "UPDATE items SET summary=?, impact_desc=?, impact=?, direction=?, instruments=?, confidence=?, noise=? WHERE id=?",
+            "UPDATE items SET summary=?, impact_desc=?, impact=?, direction=?, instruments=?, confidence=?, noise=?, watch=? WHERE id=?",
             (res["summary"], res["impact_desc"], res["impact"], res["direction"], json.dumps(res["instruments"]),
-             res["confidence"], 1 if res["noise"] else 0, r["id"]),
+             res["confidence"], 1 if res["noise"] else 0, res["watch"], r["id"]),
         )
     conn.commit()
     return len(rows)
