@@ -566,6 +566,17 @@
   .summary{font-size:13px;line-height:1.55;color:var(--ink-dim);margin:0 0 11px;}
   .summary b{color:var(--ink);font-weight:600;}
   .metarow{display:flex;align-items:center;gap:8px;flex-wrap:wrap;}
+  .rxchip{font-family:var(--mono);font-size:11px;padding:2px 7px;border-radius:6px;border:1px solid var(--line,rgba(255,255,255,.12));color:var(--ink-faint);}
+  .rxchip.hit{color:var(--bull);border-color:var(--bull-dim);}
+  .rxchip.miss{color:var(--bear);border-color:var(--bear-dim);}
+  .ndrx{margin:14px 0 4px;padding:12px 14px;border:1px solid var(--line,rgba(255,255,255,.12));border-radius:10px;}
+  .ndrx span.ndrxh{display:block;font-family:var(--mono);font-size:11px;letter-spacing:.16em;text-transform:uppercase;color:var(--ink-faint);margin-bottom:8px;}
+  .ndrx table{width:100%;border-collapse:collapse;font-family:var(--mono);font-size:12.5px;}
+  .ndrx th,.ndrx td{text-align:right;padding:3px 6px;}
+  .ndrx th:first-child,.ndrx td:first-child{text-align:left;}
+  .ndrx th{color:var(--ink-faint);font-weight:500;}
+  .ndrx .up{color:var(--bull);} .ndrx .dn{color:var(--bear);}
+  .ndrx p{margin:8px 0 0;font-size:12.5px;line-height:1.5;color:var(--ink-faint);}
   .dir{font-family:var(--mono);font-size:12px;font-weight:600;display:inline-flex;align-items:center;gap:6px;padding:3px 9px;border-radius:999px;border:1px solid;}
   .dir.bull{color:var(--bull);border-color:var(--bull-dim);background:rgba(70,209,127,.06);}
   .dir.bear{color:var(--bear);border-color:var(--bear-dim);background:rgba(255,46,77,.07);}
@@ -1423,7 +1434,7 @@ function renderNews(list){
         <p class="summary">${esc(n.summary)}</p>
         ${factChips(n, 3)}
         <div class="metarow">
-          <span class="dir ${cls}">${arrow} ${label}</span>${insts}
+          <span class="dir ${cls}">${arrow} ${label}</span>${insts}${rxChip(n)}
           <span class="conf">conf ${n.conf}%<span class="confbar"><i style="width:${n.conf}%"></i></span></span>
         </div>
       </div>
@@ -1432,6 +1443,43 @@ function renderNews(list){
     ? `<div class="feedempty"><b>No SEC filings yet.</b> Korvus checks EDGAR every 20 seconds for 8-K and 6-K filings from the Nasdaq and S&amp;P heavyweights. They land here the moment one is accepted, mostly around the 4:00 PM ET close in earnings season.<br><a href="#" onclick="toggleFilingsOnly();return false;">Show the full feed &rsaquo;</a></div>`
     : `<div class="feedempty">Nothing matches this filter right now.</div>`);
   document.getElementById('feedMeta').textContent=shown.length+' items';
+}
+
+/* ----- measured reaction (korvus_reaction.py): ES/NQ 30 and 60 min after ----- */
+let _rxRecord = null;
+function loadRxRecord(){
+  fetch('/api/reactions/record?days=30').then(r=>r.ok?r.json():null)
+    .then(d=>{ _rxRecord = d; }).catch(()=>{});
+}
+function rxPct(v){ return (v===null||v===undefined) ? '–' : (v>0?'+':'')+v.toFixed(2)+'%'; }
+function rxCls(v){ return (v===null||v===undefined||v===0) ? '' : (v>0?'up':'dn'); }
+function rxCallWord(c){ return {hit:'right',miss:'wrong',flat:'flat',unscored:'not scored'}[c]||''; }
+function rxChip(n){
+  const x = n.reaction; if(!x) return '';
+  const w = (x.call60!==null && x.call60!==undefined) ? 60 : ((x.call30!==null && x.call30!==undefined) ? 30 : 0);
+  if(!w) return x.status==='pending' ? '<span class="rxchip" title="Measuring the ES/NQ move">measuring…</span>' : '';
+  const sym = x.judge==='ES' ? 'ES' : 'NQ';
+  const v = sym==='ES' ? x['es'+w] : x['nq'+w];
+  const c = x['call'+w];
+  const mark = c==='hit' ? ' ✓' : (c==='miss' ? ' ✗' : '');
+  return `<span class="rxchip ${c||''}" title="Measured ${sym} move ${w} min after this story">${sym} ${rxPct(v)} ${w}m${mark}</span>`;
+}
+function rxPanel(n){
+  const x = n.reaction; if(!x) return '';
+  if(x.status==='closed') return `<div class="ndrx"><span class="ndrxh">Measured move</span><p>Futures were closed when this story landed, so there is no move to measure.</p></div>`;
+  const row = (sym,k)=>`<tr><td>${sym}</td>${[30,60].map(w=>{const v=x[k+w], pts=x[k+w+'_pts'];
+      return `<td class="${rxCls(v)}">${rxPct(v)}${(pts!==undefined)?` <small>(${pts>0?'+':''}${pts} pts)</small>`:''}</td>`;}).join('')}</tr>`;
+  const judgeTxt = x.judge==='both' ? 'the average of ES and NQ' : x.judge;
+  const verdicts = [30,60].filter(w=>x['call'+w]).map(w=>`${w} min: <b>${rxCallWord(x['call'+w])}</b>`).join(', ');
+  let rec = '';
+  const r = _rxRecord && _rxRecord.windows && _rxRecord.windows['60'];
+  if(r && r.all && r.all.scored){
+    const h = r.high && r.high.scored ? ` High impact only: ${r.high.hit_rate}% of ${r.high.scored}.` : '';
+    rec = `<p>Korvus record, last ${_rxRecord.days} days at 60 min: right on ${r.all.hit_rate}% of ${r.all.scored} directional reads that moved the market.${h} Moves under ${_rxRecord.flat_pct}% count as flat and sit outside the score. Stories close together share the same move.</p>`;
+  }
+  return `<div class="ndrx"><span class="ndrxh">Measured move after this story</span>
+    <table><tr><th></th><th>+30 min</th><th>+60 min</th></tr>${row('ES','es')}${row('NQ','nq')}</table>
+    <p>${x.status==='pending' && !verdicts ? 'Still measuring. The numbers fill in 30 and 60 minutes after the story hit the feed.' : `Judged on ${judgeTxt}. Read ${verdicts || 'not scored yet'}.`}</p>${rec}</div>`;
 }
 
 /* ----- news detail modal (click-in) ----- */
@@ -1479,6 +1527,7 @@ function openNewsDetail(idx){
       <span class="ndtime">${n.time} ET</span>
     </div>
     ${take}
+    ${rxPanel(n)}
     ${factGrid}
     ${whyList}
     ${watch}
@@ -2315,6 +2364,7 @@ loadWatchlist().then(loadLiveQuotes);
 loadLiveNews(); loadHealth();
 syncPanelMode();   // set tab vs two-column based on current width
 setInterval(loadLiveNews, 30000);   // news every 30s
+loadRxRecord(); setInterval(loadRxRecord, 300000);  // Korvus read record every 5 min
 setInterval(loadHealth, 30000);
 // Quotes fast-lane. Pro on the live CME feed polls every second, matching the
 // 1-second bar cadence of the snapshot, so the board moves with the market.

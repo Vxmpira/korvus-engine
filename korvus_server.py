@@ -235,6 +235,11 @@ def api_news():
         f"SELECT * FROM items WHERE processed=1 {noise_clause} {region_clause} ORDER BY created_at DESC LIMIT 60",
         region_args,
     ).fetchall()
+    try:
+        import korvus_reaction
+        reactions = korvus_reaction.for_items(conn, [r["id"] for r in rows])
+    except Exception:
+        reactions = {}
     conn.close()
 
     # Primary-source SEC filings are an Operator feature: free / logged-out
@@ -271,6 +276,7 @@ def api_news():
             "url": r["url"] or "",
             "category": (r["category"] if "category" in r.keys() else "general") or "general",
             "region": _feed_region(r["source_name"]),      # 'asia' | 'london' | '' (US desk)
+            "reaction": reactions.get(r["id"]),            # measured ES/NQ move, or None
             **_structured(r),
         })
     return jsonify({"items": items, "count": len(items)})
@@ -355,6 +361,52 @@ def api_feed_quote():
     if not q:
         return jsonify({"symbol": sym, "price": None})
     return jsonify({"symbol": sym, "price": q.get("price"), "ts": q.get("ts"), "chg_pct": q.get("chg_pct")})
+
+
+@app.route("/api/feed/mtape")
+def api_feed_mtape():
+    """Localhost feed for the engine's reaction tracker (korvus_reaction.py):
+    the 1-minute MES and MNQ close tape since ?since= (epoch seconds). Auth is
+    the shared key in korvus_tape.key next to the code, sent as X-Tape-Key.
+    Read from the in-memory Databento tape, so a call costs nothing upstream."""
+    import hmac
+    import korvus_reaction as kr
+    want = kr.tape_key()
+    got = request.headers.get("X-Tape-Key", "")
+    if not want or not hmac.compare_digest(want.encode(), got.encode()):
+        return jsonify({"error": "forbidden"}), 403
+    try:
+        since = float(request.args.get("since") or 0)
+    except ValueError:
+        since = 0.0
+    since = max(since, time.time() - 26 * 3600)
+    try:
+        from korvus_quotes import native_minute_series
+        tape = native_minute_series(["MES", "MNQ"], since)
+    except Exception:
+        tape = {}
+    resp = jsonify({"tape": tape, "server_ts": round(time.time(), 1)})
+    resp.headers["Cache-Control"] = "no-store"
+    return resp
+
+
+@app.route("/api/reactions/record")
+def api_reactions_record():
+    """Running hit rate of Korvus direction reads against the measured ES/NQ
+    move 30 and 60 minutes later (see korvus_reaction.py)."""
+    if not current_user.is_authenticated:
+        return jsonify({"error": "login required"}), 401
+    if not os.path.exists(DB_PATH):
+        return jsonify({"windows": {}})
+    import korvus_reaction as kr
+    try:
+        days = max(1, min(90, int(request.args.get("days") or 30)))
+    except ValueError:
+        days = 30
+    conn = db()
+    out = kr.record(conn, days)
+    conn.close()
+    return jsonify(out)
 
 
 @app.route("/api/feed/tape")

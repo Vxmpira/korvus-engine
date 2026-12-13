@@ -1012,6 +1012,15 @@ def run_once():
         "SELECT COUNT(*) AS c FROM items WHERE processed = 0").fetchone()["c"]
     scored = max(0, backlog_before - backlog_after)
 
+    # 3b) measured reaction: what ES and NQ did 30 and 60 minutes after each
+    # high and medium impact story. Prices come from the web server's own
+    # CME tape over localhost, so this spends no API credits.
+    try:
+        import korvus_reaction
+        korvus_reaction.track(conn)
+    except Exception as e:
+        print(f"  [reaction] pass error: {e.__class__.__name__}: {str(e)[:120]}")
+
     # 4) quick tally
     total = conn.execute("SELECT COUNT(*) AS c FROM items").fetchone()["c"]
     print(f"  [db] korvus.db now holds {total} item(s)")
