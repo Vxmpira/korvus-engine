@@ -33,6 +33,7 @@ import korvus_auth as auth
 import korvus_billing as billing
 import korvus_notify as notify
 import korvus_traffic as traffic
+import korvus_karasu as karasu
 
 # Owner/admin gate - comma-separated usernames in .env (e.g. ADMIN_USERNAMES=vxj).
 # Empty by default, which means nobody is an admin until you set it.
@@ -258,6 +259,7 @@ def api_news():
         if r["source"] == "filing":
             card = _filing_card(r, is_pro, FREE_DELAY_MIN, now_utc)
             if card:
+                card["karasu"] = karasu.desk_link(card)     # None on a locked teaser
                 items.append(card)
             continue
         items.append({
@@ -279,6 +281,7 @@ def api_news():
             "reaction": reactions.get(r["id"]),            # measured ES/NQ move, or None
             **_structured(r),
         })
+        items[-1]["karasu"] = karasu.desk_link(items[-1])  # Karasu desk line, or None (KARASU_LINKS=0 turns it off)
     return jsonify({"items": items, "count": len(items)})
 
 

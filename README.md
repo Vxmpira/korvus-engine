@@ -267,6 +267,12 @@ cannot take the board down, and their settle lookups run separately from the boa
 (empty) in `.env` switches them off; a comma separated list there replaces them. Each live quote on the tape
 carries `ts`, the time that contract last traded. Test: `python tests/test_extra_roots.py`.
 
+**Karasu desk links:** when a story in the feed or its detail view is about crude, freight, cattle, defense
+awards or (failing those) macro, the terminal shows one muted line under it: "See the physical side on Karasu:
+Energy desk", linking to that Karasu desk with `?ref=korvus`. One link per story, the strongest match. The
+words live in `korvus_karasu.py` (`DESKS`, `MACRO`), easy to edit. `KARASU_LINKS=0` in `.env` turns it off.
+Test: `python tests/test_karasu_links.py`.
+
 ## What's still ahead
 - **Phase 4:** move the engine + server to your cloud server so it runs 24/7
   without your computer being on.
