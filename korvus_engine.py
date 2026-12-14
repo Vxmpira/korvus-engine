@@ -65,9 +65,14 @@ CROWN_BASE  = (os.getenv("CROWN_API_BASE", "https://openrouter.ai/api/v1") or ""
 CROWN_KEY   = os.getenv("CROWN_API_KEY", "") or os.getenv("OPENROUTER_API_KEY", "")
 CROWN_MODEL = os.getenv("KORVUS_CROWN_MODEL", "") or os.getenv("CROWN_MODEL", "")
 CROWN_READY = bool(CROWN_KEY and CROWN_MODEL)
+# KORVUS_SCORER: claude (default), crown (Crown first for market movers), or
+# crown_all (Crown reads every story; Claude is not called at all)
+SCORER_MODE = os.getenv("KORVUS_SCORER", "claude").strip().lower()
+CROWN_ALL = SCORER_MODE == "crown_all" and CROWN_READY
 GATE = Gate(daily_llm_cap=int(os.getenv("KORVUS_LLM_DAILY_CAP", "150")),
-            crown_cap=int(os.getenv("KORVUS_CROWN_DAILY_CAP", "45")) if CROWN_READY else 0,
-            crown_first=os.getenv("KORVUS_SCORER", "claude").lower() == "crown")
+            crown_cap=int(os.getenv("KORVUS_CROWN_DAILY_CAP", "1000" if CROWN_ALL else "45")) if CROWN_READY else 0,
+            crown_first=SCORER_MODE == "crown",
+            crown_all=CROWN_ALL)
 ARTICLE_CHARS = int(os.getenv("KORVUS_ARTICLE_CHARS", "6000"))
 
 # How often the --loop mode runs (minutes)
@@ -949,7 +954,7 @@ def score_with_crown(item: dict, _retry: bool = True) -> Optional[dict]:
             print(f"    [crown] no JSON for: {item['headline'][:50]}")
             return None
         data = _normalize_read(json.loads(blob, strict=False))
-        if not data.get("impact_desc") or len(data["impact_desc"]) < 120:
+        if not data.get("noise") and len(data.get("impact_desc") or "") < (40 if CROWN_ALL else 120):
             print(f"    [crown] read too thin, using rules: {item['headline'][:50]}")
             return None
         data["scorer"] = "crown"
@@ -967,8 +972,11 @@ def process_unscored(conn, client, limit: int = 40):
     if not rows:
         print("  [brain] nothing new to score")
         return
-    print(f"  [brain] scoring {len(rows)} item(s) with {CLAUDE_MODEL}"
-          f"{', Crown ' + CROWN_MODEL + ' as backup' if CROWN_READY else ''}...")
+    if CROWN_ALL:
+        print(f"  [brain] scoring {len(rows)} item(s) with Crown ({CROWN_MODEL})...")
+    else:
+        print(f"  [brain] scoring {len(rows)} item(s) with {CLAUDE_MODEL}"
+              f"{', Crown ' + CROWN_MODEL + ' as backup' if CROWN_READY else ''}...")
     for row in rows:
         item = dict(row)
         # pull the real article body for wire stories so the detail view can
@@ -1008,7 +1016,7 @@ def process_unscored(conn, client, limit: int = 40):
             print(f"    · [noise - hidden]                     {item['headline'][:60]}")
         else:
             print(f"    ✓ [{result['impact']:>4}|{result['direction']:>4}|{result['confidence']:>3}%] "
-                  f"{item['headline'][:64]}")
+                  f"[{result.get('scorer') or 'claude'}] {item['headline'][:60]}")
         time.sleep(0.4)  # gentle pacing
 
 

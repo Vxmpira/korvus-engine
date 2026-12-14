@@ -64,6 +64,21 @@ def test_rule_read():
     assert pf.rule_score(wire("Local bakery opens second shop"))["noise"]
 
 
+def test_crown_all_mode():
+    """KORVUS_SCORER=crown_all: junk is still dropped and crypto keeps its own budget."""
+    g = pf.Gate(daily_llm_cap=150, state_path=os.path.join(TMP, "crown_all.json"), crown_cap=100, crown_all=True)
+    ok, why = g.should_call_model(wire("Solana price prediction: this coin could 100x", cat="crypto"))
+    assert not ok and "promo" in why
+    ok, why = g.should_call_model(wire("A quiet weekend for the Ethereum community", cat="crypto"))
+    assert ok and why == "crown all"
+    assert g.state["crypto_calls"] == 1
+    g.state["crypto_calls"] = pf.CRYPTO_LLM_CAP
+    ok, why = g.should_call_model(wire("Ether ETF inflows jump after approval", cat="crypto"))
+    assert not ok and why == "crypto daily model cap reached"
+    ok, why = g.should_call_model(wire("Local bakery opens second shop"))
+    assert ok and why == "crown all"                         # crown_all still reads every other story
+
+
 if __name__ == "__main__":
     for name, fn in list(globals().items()):
         if name.startswith("test_") and callable(fn):
