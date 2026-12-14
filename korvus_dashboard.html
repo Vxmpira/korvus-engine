@@ -565,6 +565,10 @@
   .headline{font-family:var(--disp);font-weight:600;font-size:15.5px;line-height:1.32;margin:0 0 6px;color:var(--ink);letter-spacing:-.005em;}
   .summary{font-size:13px;line-height:1.55;color:var(--ink-dim);margin:0 0 11px;}
   .summary b{color:var(--ink);font-weight:600;}
+  .karasu{font-size:11.5px;line-height:1.4;color:var(--ink-faint);margin:-4px 0 10px;}
+  .karasu a{color:var(--ink-dim);text-decoration:underline;text-decoration-color:var(--line);text-underline-offset:2px;}
+  .karasu a:hover{color:var(--crimson);text-decoration-color:currentColor;}
+  .modal .karasu{margin:14px 0 0;}
   .metarow{display:flex;align-items:center;gap:8px;flex-wrap:wrap;}
   .rxchip{font-family:var(--mono);font-size:11px;padding:2px 7px;border-radius:6px;border:1px solid var(--line,rgba(255,255,255,.12));color:var(--ink-faint);}
   .rxchip.hit{color:var(--bull);border-color:var(--bull-dim);}
@@ -1440,6 +1444,7 @@ function renderNews(list){
         ${isF ? secBand(n) : `<div class="src"><span class="badge ${n.source}">${srcLabel(n.source)}</span>${regionBadge(n)}${n.source_name?`<span class="srcname">${esc(n.source_name)}</span>`:''}${n.company?`<span class="srcco">${esc(n.company)}</span>`:''}</div>`}
         <p class="headline">${esc(n.headline)}</p>
         <p class="summary">${esc(n.summary)}</p>
+        ${karasuLine(n)}
         ${factChips(n, 3)}
         <div class="metarow">
           <span class="dir ${cls}">${arrow} ${label}</span>${insts}${rxChip(n)}
@@ -1488,6 +1493,14 @@ function rxPanel(n){
   return `<div class="ndrx"><span class="ndrxh">Measured move after this story</span>
     <table><tr><th></th><th>+30 min</th><th>+60 min</th></tr>${row('ES','es')}${row('NQ','nq')}</table>
     <p>${x.status==='pending' && !verdicts ? 'Still measuring. The numbers fill in 30 and 60 minutes after the story hit the feed.' : `Judged on ${judgeTxt}. Read ${verdicts || 'not scored yet'}.`}</p>${rec}</div>`;
+}
+
+/* ----- Karasu desk line (korvus_karasu.py picks the desk; KARASU_LINKS=0 sends none) ----- */
+const KARASU_DESKS = 'https://karasu.blackcrownvxj.com/desks/';
+function karasuLine(n){
+  const k = n.karasu;
+  if(!k || !k.desk || typeof k.url!=='string' || k.url.indexOf(KARASU_DESKS)!==0) return '';
+  return `<p class="karasu">See the physical side on Karasu: <a href="${esc(k.url)}" target="_blank" rel="noopener" onclick="event.stopPropagation()">${esc(k.desk)} desk</a></p>`;
 }
 
 /* ----- news detail modal (click-in) ----- */
@@ -1542,6 +1555,7 @@ function openNewsDetail(idx){
     ${story}
     ${fullAnalysis}
     ${origBlurb}
+    ${karasuLine(n)}
     <div class="ndlabel">Instruments in focus</div>
     <div class="ndinsts">${insts}</div>
     <div class="ndfoot">${linkBtn}</div>
