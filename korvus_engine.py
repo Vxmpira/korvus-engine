@@ -973,7 +973,7 @@ def process_unscored(conn, client, limit: int = 40):
             print(f"    · [noise - hidden]                     {item['headline'][:60]}")
         else:
             print(f"    ✓ [{result['impact']:>4}|{result['direction']:>4}|{result['confidence']:>3}%] "
-                  f"{item['headline'][:64]}")
+                  f"[{result.get('scorer') or 'claude'}] {item['headline'][:60]}")
         time.sleep(0.4)  # gentle pacing
 
 
