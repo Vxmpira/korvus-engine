@@ -92,8 +92,9 @@ class Gate:
     """Keeps a small memory of recent headlines and today's model calls."""
 
     def __init__(self, daily_llm_cap: int = 150, state_path: str | None = None,
-                 crown_cap: int = 0, crown_first: bool = False):
+                 crown_cap: int = 0, crown_first: bool = False, crown_all: bool = False):
         self.daily_llm_cap = daily_llm_cap
+        self.crown_all = crown_all          # KORVUS_SCORER=crown_all: Crown reads every story
         self.crown_cap = crown_cap          # free-model reads a day through OpenRouter (0 = off)
         self.crown_first = crown_first      # KORVUS_SCORER=crown: use Crown before Claude
         self.state_path = state_path or os.getenv("KORVUS_GATE_STATE", "korvus_gate_state.json")
@@ -145,6 +146,13 @@ class Gate:
             if self.is_duplicate(item.get("headline", "")):
                 return False, "duplicate story"
             high = _hits(text, HIGH_WORDS)
+            if self.crown_all:
+                # every story goes to Crown, up to the day's cap; past it, rules
+                crown_used = self.state.get("crown_calls", 0)
+                if self.crown_cap > 0 and crown_used < self.crown_cap:
+                    self.state["crown_calls"] = crown_used + 1
+                    return True, "crown " + ("high" if high else "all")
+                return False, "daily Crown cap reached"
             if source in LOW_SIGNAL_SOURCES and not high:
                 return False, "social item without a high-impact word"
             if not _hits(text, MARKET_WORDS):
