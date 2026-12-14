@@ -41,6 +41,25 @@ Weak setups, Bitcoin and every coin. Fees and slippage are not included.
 The crawler runs as a thread inside `korvus-compass.service`, so there is no
 new service. Data lives in `korvus_crypto.db` (ignored by git).
 
+## Crypto news desk
+
+The news engine now reads five crypto feeds (CoinDesk, Cointelegraph, Decrypt,
+The Block, Bitcoin Magazine) and tags crypto stories BTC, ETH, SOL or XRP.
+Before, crypto stories had no market words, so the rule read marked them noise
+and they never reached the feed.
+
+- The **Crypto** chip on the News feed (next to SEC, Asia, London) shows only
+  crypto stories, and each one carries a Crypto badge in the All view too.
+- Crypto stories go to the model with a `DESK: crypto` line, so the read covers
+  the coin move and any spillover into NQ. No buy or sell calls.
+- Promos and price-prediction bait (presales, 100x, airdrops, "best crypto to
+  buy") are marked noise without a model call.
+- Crypto has its own daily model budget, `KORVUS_CRYPTO_LLM_CAP` (default 30),
+  so a busy crypto day can't use up the index desk's calls. Big crypto stories
+  (high-impact words) skip that cap.
+- The coin drawer on `/crypto` shows Korvus stories tagged with that coin, and
+  hides anything marked noise.
+
 ## Settings (`.env`, all optional)
 
 - `CRYPTO_ENABLED=0` turns the crawler off.
@@ -48,6 +67,7 @@ new service. Data lives in `korvus_crypto.db` (ignored by git).
   members and the owner only, like the Compass.
 - `CRYPTO_UNIVERSE=100` how many coins (20 to 250).
 - `CG_DEMO_KEY=` free CoinGecko demo key.
+- `KORVUS_CRYPTO_LLM_CAP=30` daily model calls for crypto news (news engine).
 
 ## Deploy
 
@@ -56,10 +76,10 @@ cd /home/ubuntu/korvus-engine
 git pull
 source venv/bin/activate
 python korvus_crypto.py --once --limit 5     # one live pass, 5 coins of history, prints the board
-sudo systemctl restart korvus-compass korvus-server
+sudo systemctl restart korvus-engine korvus-compass korvus-server
 ```
 
 The first full fill of daily history takes about 12 minutes keyless (about 4
 with a demo key). Scores appear as coins fill in.
 
-Tests: `python tests/test_crypto.py`
+Tests: `python tests/test_crypto.py` and `python tests/test_crypto_news.py`

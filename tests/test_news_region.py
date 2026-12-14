@@ -88,8 +88,39 @@ def test_feed_formats():
     assert out[1]["published_at"] == "2026" and out[2]["raw_text"] == "s"
 
 
+def test_crypto_desk():
+    crypto = [f for f in eng.RSS_FEEDS if f[2] == "crypto"]
+    assert len(crypto) >= 4 and {"CoinDesk", "Cointelegraph"} <= {f[0] for f in crypto}
+    assert not {f[0] for f in crypto} & set(eng.FEED_REGION)          # crypto is a desk, not a session
+    assert {"BTC", "ETH", "MBT", "MET"} <= set(eng.WATCHED_INSTRUMENTS)
+    assert "CRYPTO STORIES" in eng.SYSTEM_PROMPT and "DESK: crypto" in eng._read_blob({"source": "wire", "source_name": "CoinDesk",
+                                                                                         "headline": "h", "category": "crypto"})
+    assert "DESK:" not in eng._read_blob({"source": "wire", "source_name": "CNBC", "headline": "h", "category": "general"})
+    conn = eng.db_connect()
+    conn.execute("DELETE FROM items")
+    def add(i, src, cat, inst):
+        eng.insert_raw_item(conn, {"id": f"c{i}", "source": "wire", "source_name": src, "url": "u", "headline": f"c{i}",
+                                   "raw_text": "t", "category": cat, "published_at": ""})
+        conn.execute("UPDATE items SET processed=1, instruments=?, created_at=? WHERE id=?",
+                     (inst, f"2026-11-10T{i // 60:02d}:{i % 60:02d}:00", f"c{i}"))
+    add(0, "CoinDesk", "crypto", "[]")                              # crypto desk, no tags
+    add(1, "CNBC Markets", "general", '["NQ","BTC"]')                # a markets story tagged with a coin
+    add(2, "City AM", "general", '["ETH"]')                          # London desk, tagged ether
+    for i in range(3, 75):
+        add(i, "CNBC Markets", "general", '["ES"]')
+    conn.commit(); conn.close()
+    c = client()
+    cr = c.get("/api/news?region=crypto").get_json()["items"]
+    assert sorted(x["headline"] for x in cr) == ["c0", "c1", "c2"] and all(x["crypto"] for x in cr)
+    allv = c.get("/api/news").get_json()["items"]
+    assert len(allv) == 60 and not any(x["crypto"] for x in allv)
+    dash = open(os.path.join(ROOT, "korvus_dashboard.html"), encoding="utf-8").read()
+    assert "setNewsRegion('crypto')" in dash and "badge region crypto" in dash
+
+
 if __name__ == "__main__":
     test_feeds_tagged(); print("ok  test_feeds_tagged")
     test_region_query(); print("ok  test_region_query")
     test_feed_formats(); print("ok  test_feed_formats")
+    test_crypto_desk(); print("ok  test_crypto_desk")
     print("ALL NEWS REGION TESTS PASSED")

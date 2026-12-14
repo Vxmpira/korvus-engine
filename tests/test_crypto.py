@@ -231,6 +231,29 @@ def test_gate():
     assert "cryptoBtn" in dash and "/upgrade?from=crypto" in dash
 
 
+def test_coin_news():
+    import sqlite3
+    path = os.path.join(TMP, "korvus.db")
+    con = sqlite3.connect(path)
+    con.execute("""CREATE TABLE items (id TEXT, created_at TEXT, source_name TEXT, url TEXT, headline TEXT, title TEXT,
+                   summary TEXT, direction TEXT, impact TEXT, instruments TEXT, noise INTEGER, processed INTEGER)""")
+    now = cr.iso()
+    rows = [("a", "Bitcoin slides below $80,000", '["BTC"]', 0), ("b", "Crypto market sheds $200B overnight", '["BTC"]', 0),
+            ("c", "Nasdaq rallies on chip earnings", '["NQ"]', 0), ("d", "Bitcoin could 100x, says promoter", '["BTC"]', 1),
+            ("e", "Ether ETF inflows jump", '["ETH"]', 0)]
+    for i, h, inst, noise in rows:
+        con.execute("INSERT INTO items VALUES (?,?,?,?,?,?,?,?,?,?,?,1)", (i, now, "CoinDesk", "u", h, "", "", "neut", "low", inst, noise))
+    con.commit(); con.close()
+    cr.KORVUS_DB = path
+    try:
+        btc = [n["title"] for n in cr.korvus_news({"name": "Bitcoin", "symbol": "BTC"})]
+        assert sorted(btc) == ["Bitcoin slides below $80,000", "Crypto market sheds $200B overnight"], btc   # tag match, no noise
+        assert [n["title"] for n in cr.korvus_news({"name": "Ethereum", "symbol": "ETH"})] == ["Ether ETF inflows jump"]
+        assert cr.korvus_news({"name": "Dogecoin", "symbol": "DOGE"}) == []
+    finally:
+        cr.KORVUS_DB = os.path.join(TMP, "none.db")
+
+
 if __name__ == "__main__":
     for name, fn in list(globals().items()):
         if name.startswith("test_") and callable(fn):

@@ -62,8 +62,41 @@ INSTRUMENT_WORDS = {
     ("yen", "boj", "japan"): ["6J"],
     ("dollar", "dxy"): ["DX"],
     ("vix", "volatility"): ["VX"],
+    ("bitcoin", "btc", "crypto", "cryptocurrency", "cryptocurrencies", "stablecoin", "stablecoins",
+     "coinbase", "binance", "microstrategy", "spot bitcoin etf", "bitcoin etf"): ["BTC"],
+    ("ethereum", "ether", "eth", "ether etf"): ["ETH"],
+    ("solana",): ["SOL"],
+    ("xrp", "ripple"): ["XRP"],
 }
+
+# crypto desk: the words that make a story a crypto story, the extra words that
+# make one worth a read, and the junk (promos, price-prediction bait) to hide
+CRYPTO_WORDS = ["bitcoin", "btc", "ethereum", "ether", "eth", "crypto", "cryptocurrency", "cryptocurrencies",
+                "stablecoin", "stablecoins", "solana", "xrp", "ripple", "coinbase", "binance", "blockchain",
+                "defi", "altcoin", "altcoins", "memecoin", "microstrategy", "satoshi"]
+CRYPTO_MED_WORDS = ["etf", "etfs", "inflows", "outflows", "hack", "hacked", "exploit", "liquidation", "liquidations",
+                    "halving", "regulation", "regulators", "lawsuit", "approval", "approves", "approved", "ban",
+                    "all-time high", "record high", "treasury", "reserve", "custody", "listing", "delisting",
+                    "stablecoin bill", "market structure", "sec", "cftc", "whale", "sell-off", "selloff",
+                    "crash", "rally", "surge", "plunge", "tumbles", "soars"]
+CRYPTO_JUNK = ["price prediction", "price predictions", "could 100x", "100x", "1000x", "presale", "pre-sale",
+               "best crypto to buy", "crypto to buy", "coins to buy", "next big", "sponsored", "airdrop",
+               "giveaway", "how to buy", "millionaire"]
+CRYPTO_INST = {"BTC", "ETH", "SOL", "XRP", "MBT", "MET"}
+CRYPTO_LLM_CAP = int(os.getenv("KORVUS_CRYPTO_LLM_CAP", "30"))   # model reads a day for crypto stories
+
 MARKET_WORDS = set(w for words in INSTRUMENT_WORDS for w in words) | set(HIGH_WORDS) | set(MED_WORDS)
+
+
+def is_crypto(item: dict) -> bool:
+    """A story from a crypto desk, or one whose headline is about crypto."""
+    if (item.get("category") or "") == "crypto":
+        return True
+    return bool(_hits(_norm(item.get("headline") or ""), CRYPTO_WORDS))
+
+
+def is_crypto_junk(item: dict) -> bool:
+    return bool(_hits(_norm(f"{item.get('headline','')} {item.get('raw_text','')}"), CRYPTO_JUNK))
 
 LOW_SIGNAL_SOURCES = {"reddit", "x"}          # social items: rule-scored only, unless they hit a HIGH word
 DUP_WINDOW_HOURS = 6                           # same story seen within this window -> skip
@@ -119,7 +152,8 @@ class Gate:
         today = dt.datetime.now(dt.timezone.utc).astimezone(
             dt.timezone(dt.timedelta(hours=-5))).strftime("%Y-%m-%d")
         if self.state.get("day") != today:
-            self.state = {"day": today, "calls": 0, "crown_calls": 0, "recent": self.state.get("recent", [])}
+            self.state = {"day": today, "calls": 0, "crown_calls": 0, "crypto_calls": 0,
+                          "recent": self.state.get("recent", [])}
             self.out_of_credit_until = None
 
     def mark_out_of_credit(self):
@@ -145,12 +179,18 @@ class Gate:
             if self.is_duplicate(item.get("headline", "")):
                 return False, "duplicate story"
             high = _hits(text, HIGH_WORDS)
+            crypto = is_crypto(item)
             if source in LOW_SIGNAL_SOURCES and not high:
                 return False, "social item without a high-impact word"
+            if crypto and is_crypto_junk(item):
+                return False, "crypto promo or price-prediction bait"
             if not _hits(text, MARKET_WORDS):
                 return False, "no market words"
-            if not high and not _hits(text, MED_WORDS):
+            if not high and not _hits(text, MED_WORDS) and not (crypto and _hits(text, CRYPTO_MED_WORDS)):
                 return False, "low impact by keywords"
+            # crypto has its own small daily budget so it never starves the index desk
+            if crypto and not high and self.state.get("crypto_calls", 0) >= CRYPTO_LLM_CAP:
+                return False, "crypto daily model cap reached"
             level = "high" if high else "med"
             claude_ok = (self.out_of_credit_until != self.state.get("day")
                          and self.state.get("calls", 0) < self.daily_llm_cap)
@@ -160,9 +200,13 @@ class Gate:
                 crown_used < self.crown_cap * 0.6 or (high and crown_used < self.crown_cap))
             if claude_ok and not (self.crown_first and crown_ok):
                 self.state["calls"] = self.state.get("calls", 0) + 1
+                if crypto:
+                    self.state["crypto_calls"] = self.state.get("crypto_calls", 0) + 1
                 return True, level
             if crown_ok:
                 self.state["crown_calls"] = crown_used + 1
+                if crypto:
+                    self.state["crypto_calls"] = self.state.get("crypto_calls", 0) + 1
                 return True, f"crown {level}"
             return False, "no credit today" if not claude_ok else "daily model cap reached"
         finally:
@@ -224,6 +268,13 @@ CONTEXT = [
      "Fast moves in the 10-year yield are a common driver of NQ underperforming or outperforming ES.",
      "Watch the 10-year and 2-year yields and the auction results if one is due."),
 ]
+CRYPTO_NOTE = (
+    "This is a crypto market story.",
+    "Crypto reaches index futures mostly through risk appetite: Bitcoin often trades like a high-beta Nasdaq stock, "
+    "and big crypto moves show up first in crypto-linked shares like Coinbase and Strategy.",
+    "Most crypto headlines move Bitcoin and Ether without moving ES or NQ; spot ETF decisions, large exchange "
+    "failures and US crypto laws are the kind that can spill over.",
+    "Watch Bitcoin's price and spot ETF flows, and whether NQ moves with it or ignores it.")
 DIR_WORDS = {"bull": "leans bullish", "bear": "leans bearish", "neut": "has no clear direction yet"}
 MACRO_DEFAULT = ["ES", "NQ"]  # broad macro headlines touch both index futures
 
@@ -256,7 +307,9 @@ def rule_score(item: dict) -> dict:
     bear = len([w for w in bear_hits if not _negated(text, w)])
     bull = len(_hits(text, BULL_WORDS)) + len([w for w in bear_hits if _negated(text, w)])
     # a scare that was avoided is still news, but not a high-impact one
-    impact = "high" if high else "med" if (med or calmed) else "low"
+    crypto = is_crypto(item)
+    crypto_med = crypto and bool(_hits(text, CRYPTO_MED_WORDS))
+    impact = "high" if high else "med" if (med or calmed or crypto_med) else "low"
     direction = "bull" if bull > bear else "bear" if bear > bull else "neut"
     instruments = []
     for words, syms in INSTRUMENT_WORDS.items():
@@ -268,11 +321,13 @@ def rule_score(item: dict) -> dict:
         for sym in reversed(MACRO_DEFAULT):
             if sym not in instruments:
                 instruments.insert(0, sym)
-    noise = impact == "low" and not instruments
+    noise = (impact == "low" and not instruments) or (crypto and is_crypto_junk(item))
     confidence = 35 if impact == "high" else 25 if impact == "med" else 10
 
     note = None
-    for words, *parts in CONTEXT:
+    if crypto and not high:
+        note = list(CRYPTO_NOTE)
+    for words, *parts in ([] if note else CONTEXT):
         if _hits(text, words):
             note = parts
             break

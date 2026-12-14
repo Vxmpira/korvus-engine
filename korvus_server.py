@@ -230,6 +230,11 @@ def api_news():
         if names:
             region_clause = f"AND source_name IN ({','.join('?' * len(names))})"
             region_args = names
+    if region == "crypto":                           # the Crypto chip: crypto desks plus any story tagged with a coin
+        tags = sorted(_CRYPTO_INST)
+        region_clause = ("AND (COALESCE(category,'')='crypto' OR "
+                         + " OR ".join("instruments LIKE ?" for _ in tags) + ")")
+        region_args = [f'%"{t}"%' for t in tags]
     if request.args.get("only") == "filing":       # the SEC chip: filings only, however busy the wires are
         region_clause, region_args = "AND source='filing'", []
     rows = conn.execute(
@@ -278,6 +283,7 @@ def api_news():
             "url": r["url"] or "",
             "category": (r["category"] if "category" in r.keys() else "general") or "general",
             "region": _feed_region(r["source_name"]),      # 'asia' | 'london' | '' (US desk)
+            "crypto": _is_crypto_row(r),                   # the Crypto chip and badge
             "reaction": reactions.get(r["id"]),            # measured ES/NQ move, or None
             **_structured(r),
         })
@@ -664,6 +670,19 @@ def api_feed_brief():
         out["calendar_error"] = str(e)[:200]
     out["server_utc"] = dt.datetime.now(dt.timezone.utc).isoformat()
     return jsonify(out)
+
+
+_CRYPTO_INST = {"BTC", "ETH", "SOL", "XRP", "MBT", "MET"}
+
+
+def _is_crypto_row(r) -> bool:
+    """A crypto-desk story, or one the read tagged with a coin."""
+    if ("category" in r.keys() and r["category"] == "crypto"):
+        return True
+    try:
+        return bool(_CRYPTO_INST & set(json.loads(r["instruments"] or "[]")))
+    except (TypeError, ValueError):
+        return False
 
 
 def _feed_region(source_name) -> str:

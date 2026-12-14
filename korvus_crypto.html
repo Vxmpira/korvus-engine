@@ -570,10 +570,10 @@ function renderDetail(s){
     + '</div></div>';
 
   const news = s.news || [];
-  h += '<div class="sect"><h3>Korvus news <em>headlines naming this coin, last 3 days · not part of the score</em></h3>' + (news.length ? news.map(r =>
+  h += '<div class="sect"><h3>Korvus news <em>headlines about this coin, last 3 days · not part of the score</em></h3>' + (news.length ? news.map(r =>
     '<div class="row"><time>' + esc(day(r.at)) + '</time><div><span class="rd ' + esc(r.dir || 'neut') + '" style="margin-right:6px">' + ({bull:'Bullish', bear:'Bearish', neut:'Neutral'})[r.dir || 'neut'] + '</span><b>' + esc(r.title) + '</b>'
     + (r.summary ? '<p>' + esc(r.summary) + '</p>' : '') + '</div></div>').join('')
-    : '<div class="none">No Korvus headlines named this coin in the last 3 days.</div>') + '</div>';
+    : '<div class="none">No Korvus headlines about this coin in the last 3 days.</div>') + '</div>';
 
   const hs = s.history_scores || [];
   h += '<div class="sect"><h3>Saved daily rankings <em>the report card is built from these</em></h3>' + (hs.length ? hs.slice(0, 14).map(x =>
