@@ -469,6 +469,11 @@
   article.reg-asia{box-shadow:inset 2px 0 0 rgba(201,162,255,.55);}
   html[data-theme="light"] .badge.region.london{color:#0b6fa8;border-color:rgba(11,111,168,.35);background:rgba(11,111,168,.06);}
   html[data-theme="light"] .badge.region.asia{color:#6a3fc0;border-color:rgba(106,63,192,.35);background:rgba(106,63,192,.06);}
+  .catbtn.src-region[data-region="crypto"]{color:#f7a440;}
+  .catbtn.src-region[data-region="crypto"].active{background:#f7a440;color:#1a0f02;box-shadow:0 0 14px -4px rgba(247,164,64,.7);}
+  .badge.region.crypto{color:#f7a440;border-color:rgba(247,164,64,.4);background:rgba(247,164,64,.08);}
+  article.reg-crypto{box-shadow:inset 2px 0 0 rgba(247,164,64,.55);}
+  html[data-theme="light"] .badge.region.crypto{color:#a85a00;border-color:rgba(168,90,0,.35);background:rgba(168,90,0,.06);}
   .catbtn.src-filing{color:#ffd479;}
   .catbtn.src-filing.active{background:#ffd479;color:#1a1206;box-shadow:0 0 14px -4px rgba(255,212,121,.7);}
   .mktstatus{font-family:var(--mono);font-size:11px;font-weight:600;letter-spacing:.12em;text-transform:uppercase;
@@ -1100,6 +1105,7 @@
           <button class="catbtn src-filing" id="srcFilingBtn" onclick="toggleFilingsOnly()" title="Primary source: SEC filings read straight from EDGAR, before the news writes them up">SEC</button>
           <button class="catbtn src-region" data-region="asia" onclick="setNewsRegion('asia')" title="Asia session: Tokyo, Hong Kong, Singapore desks and the Bank of Japan">Asia</button>
           <button class="catbtn src-region" data-region="london" onclick="setNewsRegion('london')" title="London session: UK and European desks, the Bank of England and the ECB">London</button>
+          <button class="catbtn src-region" data-region="crypto" onclick="setNewsRegion('crypto')" title="Crypto desk: Bitcoin, Ether and the rest of the crypto market, read for what it means to crypto and to NQ">Crypto</button>
         </div>
         <span class="meta" id="feedMeta">- items</span>
       </div>
@@ -1352,7 +1358,9 @@ const INST_NAMES = {
   BTC:'Bitcoin', ETH:'Ethereum',
   NVDA:'NVIDIA', AAPL:'Apple', MSFT:'Microsoft', AMZN:'Amazon', META:'Meta Platforms',
   GOOGL:'Alphabet (Google)', TSLA:'Tesla', AVGO:'Broadcom', AMD:'AMD', NFLX:'Netflix',
-  JPM:'JPMorgan Chase', XOM:'ExxonMobil'
+  JPM:'JPMorgan Chase', XOM:'ExxonMobil',
+  SOL:'Solana', XRP:'XRP', MBT:'CME Micro Bitcoin futures', MET:'CME Micro Ether futures',
+  COIN:'Coinbase', MSTR:'Strategy (MicroStrategy)'
 };
 function instTag(sym){
   const name = INST_NAMES[sym] || sym;
@@ -1362,8 +1370,9 @@ function instTag(sym){
 let _newsCache = [];
 let _newsImp = new Set();   // impact filter; empty = all (multi-select: stack High+Med, etc.)
 function regionBadge(n){
-  return n.region==='asia' ? '<span class="badge region asia" title="Asia session desk">Asia</span>'
-       : n.region==='london' ? '<span class="badge region london" title="London session desk">London</span>' : '';
+  return (n.region==='asia' ? '<span class="badge region asia" title="Asia session desk">Asia</span>'
+       : n.region==='london' ? '<span class="badge region london" title="London session desk">London</span>' : '')
+       + (n.crypto ? '<span class="badge region crypto" title="Crypto desk">Crypto</span>' : '');
 }
 function newsUrl(){
   // SEC and the session chips are one group: the server narrows before its page
@@ -1374,7 +1383,7 @@ function syncSourceChips(){
   document.querySelectorAll('.catfilter .catbtn[data-region]').forEach(b => b.classList.toggle('active', b.dataset.region === _newsRegion));
   const f = document.getElementById('srcFilingBtn'); if(f) f.classList.toggle('active', _filingsOnly);
 }
-let _newsRegion = '';       // Asia / London chips: show one session's desks ('' = everything)
+let _newsRegion = '';       // Asia / London / Crypto chips: show one desk ('' = everything)
 // Each source view (all / SEC / Asia / London) keeps its own last result, so
 // switching chips is instant and a slow reply for one view can never land in
 // another. Only the newest request is allowed to draw.
@@ -1415,7 +1424,7 @@ function renderNews(list){
   _newsCache = list;
   let shown = _newsImp.size ? list.filter(n => _newsImp.has(n.impact)) : list;
   if(_filingsOnly) shown = shown.filter(n => n.source==='filing');
-  if(_newsRegion) shown = shown.filter(n => n.region===_newsRegion);
+  if(_newsRegion) shown = shown.filter(n => _newsRegion==='crypto' ? n.crypto : n.region===_newsRegion);
   document.getElementById('feed').innerHTML = shown.map((n,idx)=>{
     const realIdx = _newsCache.indexOf(n);
     if(n.locked){
@@ -1435,7 +1444,7 @@ function renderNews(list){
     const [arrow,cls,label]=dirMeta[n.dir];
     const insts=(n.inst||[]).slice(0,MAX_INST).map(instTag).join('');
     const isF = n.source==='filing';
-    return `<article class="item${isF?' secitem':''}${n.region?' reg-'+n.region:''}" data-idx="${realIdx}" onclick="openNewsDetail(${realIdx})" title="Click for detail">
+    return `<article class="item${isF?' secitem':''}${n.region?' reg-'+n.region:n.crypto?' reg-crypto':''}" data-idx="${realIdx}" onclick="openNewsDetail(${realIdx})" title="Click for detail">
       <div class="rail">
         <div class="railtop"><span class="time">${n.time}</span><span class="impact ${n.impact}">${n.impact}</span></div>
         <div class="accent ${n.impact}"></div>

@@ -906,6 +906,7 @@ def track_record(conn=None) -> dict:
 # ----------------------------------------------------------------------------
 # KORVUS NEWS (display only)
 # ----------------------------------------------------------------------------
+TAGGED = {"BTC", "ETH", "SOL", "XRP"}                     # coins the news read can tag directly
 AMBIGUOUS = {"ONE", "NEAR", "LINK", "DOT", "GAS", "HOT", "SUN", "ICP", "OM", "S", "IP", "TRUMP", "JUP", "PUMP"}
 
 
@@ -929,15 +930,18 @@ def korvus_news(c: dict, hours: int = 72, limit: int = 8) -> list:
         con = sqlite3.connect(f"file:{KORVUS_DB}?mode=ro", uri=True, timeout=10)
         con.row_factory = sqlite3.Row
         like = f"%{name}%" if len(name) >= 4 else f"%{sym}%"
-        rows = con.execute("""SELECT created_at, source_name, url, headline, title, summary, direction, impact
-                              FROM items WHERE processed=1 AND created_at>=? AND (headline LIKE ? OR title LIKE ?)
-                              ORDER BY created_at DESC LIMIT 60""", (since, like, like)).fetchall()
+        tag = f'%"{sym}"%' if sym in TAGGED else "-"          # "-" matches no instruments list
+        rows = con.execute("""SELECT created_at, source_name, url, headline, title, summary, direction, impact, instruments
+                              FROM items WHERE processed=1 AND COALESCE(noise,0)=0 AND created_at>=?
+                              AND (headline LIKE ? OR title LIKE ? OR instruments LIKE ?)
+                              ORDER BY created_at DESC LIMIT 60""", (since, like, like, tag)).fetchall()
         con.close()
     except Exception:
         return []
     for r in rows:
         text = f"{r['headline'] or ''} {r['title'] or ''}"
-        if not rx.search(text):
+        tagged = sym in TAGGED and f'"{sym}"' in (r["instruments"] or "")
+        if not (rx.search(text) or tagged):
             continue
         out.append({"at": r["created_at"], "src": r["source_name"] or "Korvus", "title": r["title"] or r["headline"],
                     "summary": r["summary"] or "", "dir": r["direction"] or "neut", "impact": r["impact"] or "low",

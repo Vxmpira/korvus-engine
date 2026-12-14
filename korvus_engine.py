@@ -133,6 +133,11 @@ WATCHED_INSTRUMENTS = [
     # --- Crypto ---
     "BTC",  # bitcoin
     "ETH",  # ethereum
+    "SOL",  # solana
+    "XRP",  # xrp
+    "MBT",  # CME micro bitcoin future
+    "MET",  # CME micro ether future
+    "COIN", "MSTR",            # crypto-linked shares (Coinbase, Strategy)
 
     # --- Megacap / index-moving equities ---
     "NVDA", "AAPL", "MSFT", "AMZN", "META", "GOOGL", "TSLA",
@@ -196,7 +201,7 @@ def db_init():
             instruments  TEXT,               -- JSON list e.g. ["MNQ","MES"]
             confidence   INTEGER,            -- 0-100
             noise        INTEGER DEFAULT 0,  -- 1 = pure non-market junk, hidden from feed
-            category     TEXT DEFAULT 'general', -- 'general' | 'forex' (drives the news tab split)
+            category     TEXT DEFAULT 'general', -- 'general' | 'forex' | 'crypto' (desk chips)
             processed    INTEGER DEFAULT 0   -- 1 once Claude has scored it
         )
     """)
@@ -416,8 +421,8 @@ _RSS_HEADERS = {
     "Accept-Language": "en-US,en;q=0.8",
 }
 
-# Each feed: (display_name, url, category). category is "forex" or "general"
-# and drives the News-panel tab split on the dashboard.
+# Each feed: (display_name, url, category). category is "forex", "crypto" or
+# "general". "crypto" feeds the terminal's Crypto chip and the crypto desk read.
 RSS_FEEDS = [
     ("CNBC Markets",  "https://search.cnbc.com/rs/search/combinedcms/view.xml?partnerId=wrss01&id=100003114", "general"),
     ("CNBC Top",      "https://search.cnbc.com/rs/search/combinedcms/view.xml?partnerId=wrss01&id=100727362", "general"),
@@ -450,6 +455,13 @@ RSS_FEEDS = [
     ("Sky Business",  "https://feeds.skynews.com/feeds/rss/business.xml", "general"),
     ("Bank of England", "https://www.bankofengland.co.uk/rss/news", "general"),
     ("ECB",           "https://www.ecb.europa.eu/rss/press.html", "general"),
+    # --- Crypto desk: the Crypto chip, and headlines for the Crypto Compass drawer ---
+    ("CoinDesk",      "https://www.coindesk.com/arc/outboundfeeds/rss/", "crypto"),
+    ("Cointelegraph", "https://cointelegraph.com/rss", "crypto"),
+    ("Decrypt",       "https://decrypt.co/feed", "crypto"),
+    ("The Block",     "https://www.theblock.co/rss.xml", "crypto"),
+    ("Bitcoin Magazine", ("https://bitcoinmagazine.com/feed",
+                          "https://bitcoinmagazine.com/.rss/full/"), "crypto"),
 ]
 
 # Which trading session a source belongs to. The terminal's Asia / London
@@ -503,7 +515,7 @@ def fetch_rss() -> list[dict]:
                     "id": make_id("wire", title),       # same hash space → dedupes vs Benzinga dupes
                     "source": "wire",
                     "source_name": name,
-                    "category": category,               # 'general' | 'forex'
+                    "category": category,               # 'general' | 'forex' | 'crypto'
                     "url": link,
                     "published_at": pub,
                     "headline": title,
@@ -625,6 +637,27 @@ event must get the same impact regardless of how the headline is worded):
 
   "low" = minor / single small-cap / routine filings (Form 144, 6-K, S-1),
     micro-cap news, slow-moving or already-priced-in items.
+
+CRYPTO STORIES (DESK: crypto, or any story whose subject is Bitcoin, Ether or
+another coin). Korvus members also follow crypto, so read these as a crypto desk
+would, then say whether it spills into index futures:
+  - instruments: tag the coin first (BTC, ETH, SOL, XRP; MBT/MET when CME
+    bitcoin or ether futures are the subject; COIN/MSTR when those shares are).
+    Add NQ/MNQ or ES/MES ONLY when there is a real channel to the index.
+  - impact rates the move in CRYPTO itself:
+      "high" = spot ETF approvals or rejections, a major exchange or stablecoin
+        failure, a hack or seizure in the hundreds of millions, US crypto
+        legislation or SEC/CFTC action on market structure, Bitcoin moving
+        more than about 5% in a day.
+      "med" = ETF flow swings, large liquidations, one exchange's or one
+        top-20 coin's news, a public company buying or selling a large stake.
+      "low" = small-cap token news, partnerships, routine product launches.
+  - impact_desc: the mechanism in crypto (flows, leverage and liquidations,
+    regulation, supply), the base rate for this kind of event, then one
+    sentence on spillover to NQ (usually small unless risk appetite is the
+    driver) and what to watch (Bitcoin price, ETF flows, funding rates).
+  - noise=true for token promotions, presales, airdrops, "could 100x" and
+    price-prediction pieces. Never give buy or sell advice.
 
 PRIMARY-SOURCE FILINGS (SOURCE: filing). These are SEC filings read straight
 from EDGAR, usually minutes before any outlet reports them, from the index
@@ -806,7 +839,8 @@ def score_with_claude(client, item: dict, _retry: bool = True) -> Optional[dict]
     sys_prompt = SYSTEM_PROMPT.replace("{INSTRUMENTS}", ", ".join(WATCHED_INSTRUMENTS))
     user_blob = (
         f"SOURCE: {item['source']} ({item.get('source_name','')})\n"
-        f"HEADLINE: {item['headline']}\n"
+        + ("DESK: crypto\n" if item.get("category") == "crypto" else "")
+        + f"HEADLINE: {item['headline']}\n"
         f"BODY: {item.get('raw_text','')}"
     )
     art = (item.get("article_text") or "").strip()[:ARTICLE_CHARS]
@@ -878,7 +912,8 @@ def _normalize_read(data: dict) -> dict:
 def _read_blob(item: dict) -> str:
     user_blob = (
         f"SOURCE: {item['source']} ({item.get('source_name','')})\n"
-        f"HEADLINE: {item['headline']}\n"
+        + ("DESK: crypto\n" if item.get("category") == "crypto" else "")
+        + f"HEADLINE: {item['headline']}\n"
         f"BODY: {item.get('raw_text','')}"
     )
     art = (item.get("article_text") or "").strip()[:ARTICLE_CHARS]
