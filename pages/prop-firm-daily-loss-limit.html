@@ -1,0 +1,454 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Prop Firm Daily Loss Limit Explained, in MNQ and MES Points</title>
+<meta name="description" content="How a futures prop firm daily loss limit works: what counts, when the day resets, what happens when you hit it, and the limit in MNQ and MES points.">
+<link rel="canonical" href="https://korvus.industries/p/prop-firm-daily-loss-limit">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+:root{--bg:#07070b;--ink:#e9e7ef;--mute:#9b98a8;--pink:#ff2d8f;--line:rgba(255,255,255,.09);--card:#101018}
+html,body{background:var(--bg);color:var(--ink);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;line-height:1.6;min-height:100%}
+body{position:relative;overflow-x:hidden}
+body::before{content:"";position:fixed;inset:0;z-index:-2;background:radial-gradient(900px 500px at 12% -5%,rgba(255,45,143,.16),transparent 60%),radial-gradient(800px 480px at 95% 10%,rgba(120,80,255,.14),transparent 60%),radial-gradient(700px 500px at 50% 110%,rgba(0,190,220,.10),transparent 60%)}
+body::after{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;background-image:linear-gradient(rgba(255,255,255,.015) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.015) 1px,transparent 1px);background-size:56px 56px;-webkit-mask-image:radial-gradient(ellipse at center,#000 40%,transparent 90%);mask-image:radial-gradient(ellipse at center,#000 40%,transparent 90%)}
+.vignette{position:fixed;inset:0;z-index:-1;pointer-events:none;background:radial-gradient(ellipse at center,transparent 55%,rgba(0,0,0,.65) 100%)}
+.wrap{max-width:1060px;margin:0 auto;padding:0 20px}
+header{display:flex;align-items:center;gap:12px;padding:22px 0;border-bottom:1px solid var(--line)}
+.brand{display:flex;align-items:center;gap:12px;color:var(--ink);text-decoration:none;font-weight:700;letter-spacing:.04em}
+.brand span{font-size:clamp(15px,2.4vw,18px)}
+.brand small{display:block;font-weight:400;color:var(--mute);font-size:12px;letter-spacing:.02em}
+nav{margin-left:auto;display:flex;gap:16px;flex-wrap:wrap}
+nav a{color:var(--mute);text-decoration:none;font-size:14px}
+nav a:hover{color:var(--ink)}
+.hero{padding:56px 0 28px}
+.eyebrow{color:var(--pink);font-size:13px;letter-spacing:.14em;text-transform:uppercase;font-weight:600}
+h1{font-size:clamp(28px,5.2vw,46px);line-height:1.12;margin:12px 0 16px;letter-spacing:-.01em}
+h2{font-size:clamp(21px,3.2vw,29px);margin:44px 0 12px;line-height:1.2}
+h3{font-size:clamp(17px,2.4vw,20px);margin:24px 0 8px}
+.lede{font-size:clamp(16px,2vw,18px);color:var(--mute);max-width:70ch}
+.prose{max-width:72ch}
+.prose p{margin:0 0 16px;color:#d6d3df}
+.prose ul,.prose ol{margin:0 0 16px 22px;color:#d6d3df}
+.prose li{margin-bottom:6px}
+.chips{display:flex;flex-wrap:wrap;gap:10px;margin:20px 0 8px}
+.chip{border:1px solid var(--line);background:var(--card);border-radius:999px;padding:6px 14px;font-size:13px;color:var(--mute)}
+.chip b{color:var(--ink);font-weight:600}
+.formula{background:var(--card);border:1px solid var(--line);border-left:3px solid var(--pink);border-radius:10px;padding:18px 20px;margin:20px 0;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:clamp(14px,2vw,16px);color:var(--ink);overflow-x:auto}
+.formula small{display:block;color:var(--mute);font-family:system-ui,sans-serif;margin-top:8px;font-size:13px}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:clamp(16px,3vw,26px);margin:24px 0}
+.tag{display:inline-block;font-size:12px;color:var(--pink);border:1px solid rgba(255,45,143,.45);border-radius:6px;padding:2px 8px;letter-spacing:.06em;text-transform:uppercase;margin-bottom:12px}
+.table-wrap{width:100%;overflow-x:auto;border-radius:10px;border:1px solid var(--line)}
+table{width:100%;border-collapse:collapse;font-size:clamp(13px,1.8vw,15px);min-width:520px}
+th,td{padding:12px 14px;text-align:left;border-bottom:1px solid var(--line)}
+th{background:rgba(255,255,255,.03);color:var(--mute);font-weight:600;font-size:13px;letter-spacing:.03em}
+td.num{font-variant-numeric:tabular-nums;color:var(--ink)}
+tr:last-child td{border-bottom:0}
+.caption{font-size:13px;color:var(--mute);margin-top:10px}
+.grid{display:grid;grid-template-columns:repeat(2,1fr);gap:16px;margin:20px 0}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:18px}
+.card h3{margin-top:0}
+.card p{color:var(--mute);font-size:15px}
+.bar-viz{display:flex;align-items:flex-end;gap:10px;height:120px;margin:14px 0 6px}
+.bar-viz div{flex:1;background:linear-gradient(180deg,var(--pink),rgba(255,45,143,.2));border-radius:6px 6px 0 0}
+.related{margin:48px 0 0;padding:24px;border:1px solid var(--line);border-radius:14px;background:var(--card)}
+.related ul{list-style:none;display:grid;grid-template-columns:repeat(2,1fr);gap:10px 16px}
+.related a{color:var(--ink);text-decoration:none;border-bottom:1px dashed rgba(255,45,143,.5)}
+.related a:hover{color:var(--pink)}
+.cta{margin:40px 0 20px;padding:28px;border-radius:16px;border:1px solid rgba(255,45,143,.35);background:linear-gradient(135deg,rgba(255,45,143,.12),rgba(120,80,255,.08))}
+.cta p{color:#d6d3df;max-width:66ch}
+.btn{display:inline-block;margin-top:8px;background:var(--pink);color:#0a0a10;font-weight:700;text-decoration:none;padding:12px 22px;border-radius:10px}
+.disclaimer{font-size:13px;color:var(--mute);margin:24px 0 8px;max-width:72ch}
+footer{border-top:1px solid var(--line);margin-top:40px;padding:24px 0 36px;color:var(--mute);font-size:13px}
+footer a{color:var(--mute)}
+@media (max-width:700px){
+  .grid,.related ul{grid-template-columns:1fr}
+  nav{margin-left:0;width:100%}
+  header{flex-wrap:wrap}
+  .hero{padding-top:36px}
+}
+
+/* atmosphere: glows, grid, vignette; owner law, pure css, nothing animated */
+body{position:relative;z-index:0}
+body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;background:
+ radial-gradient(60% 45% at 50% -10%, rgba(232,199,127,.08), transparent 70%),
+ radial-gradient(45% 40% at 88% 88%, rgba(255,45,149,.06), transparent 70%),
+ repeating-linear-gradient(0deg, rgba(255,255,255,.015) 0 1px, transparent 1px 56px),
+ repeating-linear-gradient(90deg, rgba(255,255,255,.015) 0 1px, transparent 1px 56px),
+ radial-gradient(130% 95% at 50% 35%, transparent 55%, rgba(0,0,0,.55) 100%)}
+
+/* tables never bleed the viewport: they scroll inside their own rail */
+.tablewrap{overflow-x:auto;-webkit-overflow-scrolling:touch;margin:1.1rem 0;max-width:100%}
+.tablewrap table{width:100%;min-width:540px;border-collapse:collapse}
+</style>
+</head>
+<body>
+<div class="vignette" aria-hidden="true"></div>
+<div class="wrap">
+<header>
+  <a class="brand" href="/">
+    <svg width="36" height="33" viewBox="0 0 36 33" fill="none" stroke="#ff2d8f" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">
+      <path d="M5 26 L3 10 L12 17 L18 6 L24 17 L33 10 L31 26 Z"/>
+      <line x1="6" y1="30" x2="30" y2="30"/>
+      <circle cx="18" cy="4" r="1.6" fill="#ff2d8f"/>
+    </svg>
+    <span>KORVUS<small>Market intelligence, 24/7</small></span>
+  </a>
+  <nav aria-label="Primary">
+    <a href="/">Home</a>
+    <a href="/lodestone">LodeStone</a>
+    <a href="/login">Log in</a>
+    <a href="/signup">Free account</a>
+  </nav>
+</header>
+
+<section class="hero">
+  <div class="eyebrow">Prop evaluation guide</div>
+  <h1>The Prop Firm Daily Loss Limit, Explained in MNQ and MES Points</h1>
+  <p class="lede">The platform flattens your position, cancels your orders and will not take a new one. Nothing is broken: you reached the daily loss limit. Whether that ends the account or only ends the day, whether an open trade counts toward it, and what time "the day" starts all depend on the firm. This guide shows how the limit is measured, puts the trading day on an Eastern clock, shows when a different limit is reached first, and turns the dollar amount into MNQ and MES points. Every figure comes from a firm's own rule page.</p>
+  <div class="chips">
+    <span class="chip"><b>Level:</b> Beginner</span>
+    <span class="chip"><b>Read time:</b> about 8 minutes</span>
+    <span class="chip"><b>Covers:</b> MNQ, MES</span>
+    <span class="chip"><b>Firms read:</b> 7</span>
+    <span class="chip"><b>Rules read:</b> Dec 14th, 2026</span>
+  </div>
+</section>
+
+<article class="prose">
+
+<h2>The short answer</h2>
+<p>A daily loss limit is a dollar cap on how much an account may lose in one trading day. On five of the seven firm pages read for this guide, reaching it does not fail the account. Trading is switched off for the rest of that session and comes back at the next one. The limit that ends an account is a separate rule, usually called the maximum loss limit or the trailing drawdown.</p>
+<p>Four things decide how the rule treats you:</p>
+<ul>
+  <li><strong>Whether your account has one at all.</strong> At several firms it is optional, tied to one account type, or absent.</li>
+  <li><strong>What counts toward it.</strong> Some pages say in plain words that open trades count. Others do not say.</li>
+  <li><strong>When the day starts.</strong> On the pages that give a time, the trading day begins at 6:00 p.m. Eastern, not at midnight and not at the morning bell.</li>
+  <li><strong>Which limit is closer.</strong> The daily limit is not always the nearest one. The account-ending floor can be reached first.</li>
+</ul>
+<p>This page is education only. It explains how published rules are built. It does not tell you what to trade, how much to trade or which firm to use, and it is not a substitute for your own firm's current rule page.</p>
+
+<h2>How the limit is measured</h2>
+<div class="formula">day's net P&amp;L = closed trades + open trades
+  <small>Topstep's example: on a $150K Trading Combine with a $3,000 limit, the account is liquidated when net P&amp;L hits &minus;$3,000.</small>
+</div>
+<p>The second half of that line is the part traders miss. Apex Trader Funding's page says its limit is monitored in real time against total account equity, including both realized and unrealized losses. FundedNext Futures' page counts closed losses, floating losses, commissions and fees, and gives the case directly: on a $50K account with a $1,000 limit, after $800 of closed losses there is $200 of floating loss left before trading is disabled, even if the trade has not been closed. Topstep's page says net P&amp;L. The Tradeify and MyFundedFutures pages opened for this guide do not say either way, which is a question to put to the firm, not a reason to assume.</p>
+<p>So a stop loss that has not been hit yet does not protect you from this rule. If the open loss plus the day's closed loss reaches the number, the platform acts first.</p>
+
+<h2>The trading day does not start at midnight</h2>
+<p>Topstep's page defines the trading day as 5:00 p.m. to 3:10 p.m. Central, which is 6:00 p.m. to 4:10 p.m. Eastern. Tradeify, Apex and MyFundedFutures each state a daily reset at 6:00 p.m. Eastern. A loss taken on Monday evening therefore belongs to Tuesday's trading day, and it is still on the books when you sit down on Tuesday morning.</p>
+
+<div class="panel">
+  <span class="tag">Illustration</span>
+  <h3 style="margin-top:4px">One trading day on an Eastern clock, and what a lockout covers</h3>
+  <div class="tablewrap"><svg viewBox="0 0 900 330" width="100%" role="img" aria-label="Timeline of one trading day in Eastern time. The session opens and the daily limit resets at 6:00 p.m. Midnight passes with no reset. Topstep's trading day ends at 4:10 p.m. the next afternoon, and the next reset is at 6:00 p.m. In the example row the limit is reached at 10:00 a.m. and trading is paused from then until the 6:00 p.m. reset." style="display:block;margin-top:10px;min-width:680px">
+    <text x="10" y="24" fill="#ff2d8f" font-size="13" letter-spacing="1.5" font-family="system-ui,sans-serif">ONE TRADING DAY, EASTERN TIME</text>
+    <line x1="110" y1="60" x2="830" y2="60" stroke="rgba(255,255,255,.18)"/>
+    <line x1="110" y1="52" x2="110" y2="290" stroke="rgba(255,255,255,.18)"/>
+    <line x1="290" y1="52" x2="290" y2="290" stroke="rgba(255,255,255,.10)" stroke-dasharray="4 5"/>
+    <line x1="775" y1="52" x2="775" y2="290" stroke="rgba(255,255,255,.10)" stroke-dasharray="4 5"/>
+    <line x1="830" y1="52" x2="830" y2="290" stroke="rgba(255,255,255,.18)"/>
+    <text x="110" y="46" text-anchor="middle" fill="#e9e7ef" font-size="14" font-weight="700" font-family="system-ui,sans-serif">6:00 p.m.</text>
+    <text x="290" y="46" text-anchor="middle" fill="#9b98a8" font-size="14" font-family="system-ui,sans-serif">Midnight</text>
+    <text x="760" y="46" text-anchor="end" fill="#9b98a8" font-size="14" font-family="system-ui,sans-serif">4:10 p.m.</text>
+    <text x="830" y="46" text-anchor="middle" fill="#e9e7ef" font-size="14" font-weight="700" font-family="system-ui,sans-serif">6:00 p.m.</text>
+    <text x="98" y="112" text-anchor="end" fill="#9b98a8" font-size="15" font-family="system-ui,sans-serif">The day</text>
+    <rect x="110" y="94" width="665" height="26" rx="4" fill="rgba(255,255,255,.10)" stroke="rgba(255,255,255,.18)"/>
+    <text x="442" y="112" text-anchor="middle" fill="#e9e7ef" font-size="14" font-family="system-ui,sans-serif">One trading day: every loss in here counts toward the same limit</text>
+    <text x="98" y="182" text-anchor="end" fill="#9b98a8" font-size="15" font-family="system-ui,sans-serif">Example</text>
+    <rect x="110" y="164" width="480" height="26" rx="4" fill="#ff2d8f"/>
+    <text x="350" y="182" text-anchor="middle" fill="#0a0a10" font-size="14" font-weight="700" font-family="system-ui,sans-serif">Trading</text>
+    <rect x="590" y="164" width="240" height="26" rx="4" fill="rgba(255,255,255,.04)" stroke="rgba(255,255,255,.35)" stroke-dasharray="5 4"/>
+    <text x="710" y="182" text-anchor="middle" fill="#e9e7ef" font-size="14" font-family="system-ui,sans-serif">Paused until the reset</text>
+    <line x1="590" y1="156" x2="590" y2="214" stroke="#ff2d8f" stroke-width="2"/>
+    <text x="590" y="232" text-anchor="middle" fill="#e9e7ef" font-size="14" font-weight="700" font-family="system-ui,sans-serif">Limit reached, 10:00 a.m.</text>
+    <text x="110" y="272" fill="#9b98a8" font-size="14" font-family="system-ui,sans-serif">Session opens,</text>
+    <text x="110" y="290" fill="#9b98a8" font-size="14" font-family="system-ui,sans-serif">limit resets</text>
+    <text x="290" y="272" text-anchor="middle" fill="#9b98a8" font-size="14" font-family="system-ui,sans-serif">Nothing resets</text>
+    <text x="290" y="290" text-anchor="middle" fill="#9b98a8" font-size="14" font-family="system-ui,sans-serif">here</text>
+    <text x="820" y="272" text-anchor="end" fill="#9b98a8" font-size="14" font-family="system-ui,sans-serif">Topstep's day ends 4:10 p.m.,</text>
+    <text x="820" y="290" text-anchor="end" fill="#9b98a8" font-size="14" font-family="system-ui,sans-serif">next session and reset 6:00 p.m.</text>
+  </svg></div>
+  <p class="caption">The 6:00 p.m. and 4:10 p.m. marks are Topstep's 5:00 p.m. and 3:10 p.m. Central converted to Eastern. Tradeify, Apex and MyFundedFutures state a 6:00 p.m. Eastern reset on their own pages. The 10:00 a.m. lockout is an invented example to show the length of a pause. Illustration only, not a trading record.</p>
+</div>
+
+<p>Read the example row from the pink line to the right edge. A limit reached mid morning costs the rest of the morning, the afternoon and the close. On a soft pause that is the whole price, and the account is still there at the next session.</p>
+
+<h2>A pause or the end of the account</h2>
+<div class="grid">
+  <div class="card">
+    <h3>The soft version</h3>
+    <p>Topstep: triggering it is not a rule violation, it is a forced break for the rest of the session. Tradeify calls it a soft breach that pauses trading for the day. MyFundedFutures calls it a soft pause and says hitting it is not a breach. Apex says it does not fail your account.</p>
+  </div>
+  <div class="card">
+    <h3>What the platform does</h3>
+    <p>Topstep's page: open positions are flattened, pending orders are canceled, and no new trades are taken until the next session. Apex's page: open positions are liquidated at market price, so the final fill can land slightly above or below the threshold.</p>
+  </div>
+  <div class="card">
+    <h3>The rule that does end it</h3>
+    <p>Tradeify's page puts the two side by side: the daily loss limit is a soft breach, and the maximum trailing drawdown is a hard breach that fails the account permanently. The daily limit starts fresh each session. The floor does not.</p>
+  </div>
+  <div class="card">
+    <h3>A limit you set yourself</h3>
+    <p>Topstep also describes a personal daily loss limit set in the platform's risk settings, where the trader picks what happens when it is reached: do nothing, liquidate, or liquidate and block for the session.</p>
+  </div>
+</div>
+
+<h2>When the daily limit is not the nearest limit</h2>
+<p>Tradeify's daily loss limit page carries an example that changes how the number should be read. A $100K Growth account has a $2,500 daily loss limit and a $3,500 trailing drawdown. The high water mark is $101,000 and the balance has slipped to $99,000.</p>
+
+<div class="panel">
+  <span class="tag">Illustration</span>
+  <h3 style="margin-top:4px">A $100K Growth account: which limit is closer today</h3>
+  <div class="table-wrap">
+  <div class="tablewrap"><table>
+    <thead>
+      <tr>
+        <th>Line</th>
+        <th>Figure</th>
+        <th>Where it comes from</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td>High water mark</td>
+        <td class="num">$101,000</td>
+        <td>Tradeify's example</td>
+      </tr>
+      <tr>
+        <td>Trailing drawdown</td>
+        <td class="num">$3,500</td>
+        <td>Tradeify's example</td>
+      </tr>
+      <tr>
+        <td>Account-ending floor</td>
+        <td class="num">$97,500</td>
+        <td>$101,000 &minus; $3,500</td>
+      </tr>
+      <tr>
+        <td>Balance at the start of the day</td>
+        <td class="num">$99,000</td>
+        <td>Tradeify's example</td>
+      </tr>
+      <tr>
+        <td>Distance to the floor</td>
+        <td class="num">$1,500</td>
+        <td>$99,000 &minus; $97,500</td>
+      </tr>
+      <tr>
+        <td>Daily loss limit</td>
+        <td class="num">$2,500</td>
+        <td>Tradeify's example</td>
+      </tr>
+      <tr>
+        <td>Loss that can be taken today before a limit is reached</td>
+        <td class="num">$1,500</td>
+        <td>The smaller of the two</td>
+      </tr>
+    </tbody>
+  </table></div>
+  </div>
+  <p class="caption">The $100,000 account, $2,500 daily loss limit, $3,500 trailing drawdown, $101,000 high water mark and $99,000 balance are on Tradeify's "Rules: Daily Loss Limit" page, which says a $2,500 loss here would hit the drawdown before the daily limit and fail the account. The floor and the distance to it are subtractions from those figures. Illustration only, not a trading record.</p>
+</div>
+
+<div class="formula">room today = the smaller of (daily loss limit) and (balance &minus; account-ending floor)
+  <small>In the example: the smaller of $2,500 and $1,500. The limit that pauses the day is $1,000 further away than the one that ends the account.</small>
+</div>
+<p>This is the case where the soft rule gives no protection. An account that is already down from its high can reach the hard floor with the daily limit untouched. How that floor moves is covered in the <a href="/p/trailing-drawdown-explained">trailing drawdown guide</a>.</p>
+
+<h2>Seven firms, as published</h2>
+<p>These rows show how the rule is written on each firm's own page. They are not a ranking and not a complete market survey. Only pages that could be opened and read for this guide are included, and each firm sells account types that are not in this table.</p>
+
+<div class="panel">
+  <span class="tag">Reference</span>
+  <h3 style="margin-top:4px">Daily loss limits on seven firms' own pages, read Dec 14th, 2026</h3>
+  <div class="table-wrap">
+  <div class="tablewrap"><table>
+    <thead>
+      <tr>
+        <th>Firm</th>
+        <th>Which accounts have one</th>
+        <th>Amount on the page</th>
+        <th>When it is reached</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td>Topstep</td>
+        <td>Optional in the Trading Combine and Express Funded Account. Automatic in the Live Funded Account</td>
+        <td>Set at checkout: $1,000 on $50K, $2,000 on $100K, $3,000 on $150K. Fixed once chosen</td>
+        <td>Positions flattened, orders canceled, no new trades until 5:00 p.m. Central (6:00 p.m. Eastern). Not a rule violation. The account stays eligible for funding</td>
+      </tr>
+      <tr>
+        <td>Apex Trader Funding</td>
+        <td>End of day drawdown evaluations and Performance Accounts. Intraday drawdown evaluations have none</td>
+        <td>Evaluations: $500 on 25K, $1,000 on 50K, $1,500 on 100K, $2,000 on 150K. Performance Accounts scale by profit tier, $1,000 to $3,000 on a 50K</td>
+        <td>Open positions liquidated at market. Trading paused for the rest of the session. Does not fail the account. Resets at 6:00 p.m. Eastern</td>
+      </tr>
+      <tr>
+        <td>MyFundedFutures</td>
+        <td>Builder 50K in the evaluation, sim funded and live stages. Rapid end of day only as an add-on chosen at checkout; the default has none</td>
+        <td>Builder 50K: $1,000. Rapid end of day add-on: $500 on 25K, $1,000 on 50K</td>
+        <td>A soft pause for the rest of the day. The Rapid page says it is not a breach and resets at 6:00 p.m. Eastern</td>
+      </tr>
+      <tr>
+        <td>Tradeify</td>
+        <td>Growth, Lightning and Select Daily. Select Flex has none, and Tradeify's own article says the Select evaluation has none</td>
+        <td>On 50K: $1,250 for Growth and Lightning, $1,000 for Select Daily. Growth and Lightning rise to $2,000 once a 50K balance reaches $53,000</td>
+        <td>A soft breach. Trading pauses for the day and can resume at the next session, 6:00 p.m. Eastern</td>
+      </tr>
+      <tr>
+        <td>FundedNext Futures</td>
+        <td>Bolt, Rapid Daily and Daily Challenge. Rapid Pro only if the add-on is selected</td>
+        <td>$1,000 on $50K. The level trails the highest end of day balance</td>
+        <td>A soft breach. Trading is disabled for the rest of the day and resets at the start of the next trading day. No clock time is given</td>
+      </tr>
+      <tr>
+        <td>Take Profit Trader</td>
+        <td>The Test. The PRO page says it works the same way there</td>
+        <td>$500 on $25K, $1,100 on $50K, $1,600 on $75K, $2,200 on $100K, $3,300 on $150K</td>
+        <td>The page says breaking it leads to immediate account liquidation. It does not say whether the Test ends or when trading resumes</td>
+      </tr>
+      <tr>
+        <td>TradeDay</td>
+        <td>None listed on the evaluation rules page or the funded rules page</td>
+        <td>Not applicable</td>
+        <td>The evaluation page says TradeDay has just one rule, the maximum drawdown limit</td>
+      </tr>
+    </tbody>
+  </table></div>
+  </div>
+  <p class="caption">Sources: Topstep "Daily Loss Limit", Apex Trader Funding "Daily Loss Limit Explained" (last modified Apr 15th, 2026), MyFundedFutures "Builder Plan 50k: A Comprehensive Guide" (dated Oct 21st, 2026) and "Rapid EOD with DLL: A Detailed Look" (dated Nov 13th, 2026), Tradeify "Rules: Daily Loss Limit" and "Best Futures Prop Firms With No Daily Loss Limit" (rules checked Sep 10th, 2026), FundedNext Futures "What is the Daily Loss Limit at FundedNext Futures?" (dated Jul 11th, 2026), Take Profit Trader "Rule 3: Do Not Hit Daily Loss Limit" and "Are the rules the same?", TradeDay "What are the objectives and rules of the Evaluation?" and "What are the rules for Funded Sim and Funded Live traders?". Firms change these rules. Your firm's current page for your exact account is the authority, not this table.</p>
+</div>
+
+<p>Two rows deserve a second look. FundedNext Futures does not measure from the morning's balance: its page works an example where a $50K account closes day one at $51,500, and the next day's level is $51,500 &minus; $1,000 = $50,500. Take Profit Trader's page is the only one read here that does not describe a pause, so on that account the question of what happens next goes to the firm before the first trade.</p>
+
+<h2>The daily limit in MNQ and MES points</h2>
+<p>A dollar limit means little until it is a distance on your chart. CME sets the Micro E-mini Nasdaq-100 (MNQ) multiplier at $2 and the Micro E-mini S&amp;P 500 (MES) multiplier at $5, so one point is $2 on one MNQ and $5 on one MES.</p>
+
+<div class="formula">points to the limit = daily loss limit &divide; (point value &times; contracts)
+  <small>Example: $1,000 &divide; ($2 &times; 5 MNQ) = 100 points. Commissions and fees are left out.</small>
+</div>
+
+<div class="panel">
+  <span class="tag">Arithmetic</span>
+  <h3 style="margin-top:4px">Net points against you in one trading day that reach four published limits</h3>
+  <div class="table-wrap">
+  <div class="tablewrap"><table>
+    <thead>
+      <tr>
+        <th>Daily loss limit</th>
+        <th>2 MNQ</th>
+        <th>5 MNQ</th>
+        <th>2 MES</th>
+        <th>5 MES</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td>$500, Apex 25K end of day evaluation</td>
+        <td class="num">125 points</td>
+        <td class="num">50 points</td>
+        <td class="num">50 points</td>
+        <td class="num">20 points</td>
+      </tr>
+      <tr>
+        <td>$1,000, Topstep $50K</td>
+        <td class="num">250 points</td>
+        <td class="num">100 points</td>
+        <td class="num">100 points</td>
+        <td class="num">40 points</td>
+      </tr>
+      <tr>
+        <td>$1,250, Tradeify 50K Growth</td>
+        <td class="num">312.5 points</td>
+        <td class="num">125 points</td>
+        <td class="num">125 points</td>
+        <td class="num">50 points</td>
+      </tr>
+      <tr>
+        <td>$2,000, Topstep $100K</td>
+        <td class="num">500 points</td>
+        <td class="num">200 points</td>
+        <td class="num">200 points</td>
+        <td class="num">80 points</td>
+      </tr>
+    </tbody>
+  </table></div>
+  </div>
+  <p class="caption">Each limit divided by the point value times the contract count, using CME's published multipliers. The limits are the figures on each firm's page. Net points across all of a day's trades, open ones included where the firm counts them, before commissions. Arithmetic, not a sizing recommendation.</p>
+</div>
+
+<p>These are totals for the whole trading day, not for one trade. Three losing trades of 35, 35 and 30 points on 5 MNQ add up to the same 100 points as one. Where a firm counts commissions and fees toward the limit, as FundedNext Futures' page says it does, the real distance is a little shorter than the table. For the full walk through of ticks and points, see the <a href="/p/futures-tick-value-explained">tick value guide</a>.</p>
+
+<h2>Why the limit is usually reached in minutes, not hours</h2>
+<p>The limit is a fixed number of points at a given size. How long it takes price to cover that distance is not fixed. Because open losses count on the pages that say so, a single position can cross the line during one fast move with no closed trade on the day. And because the platform exits at market, Apex's page notes the final fill can land on either side of the threshold.</p>
+<p>The explainers that rank for this topic stop at the arithmetic, or move on to sizing rules of thumb. They leave out the plain question of what makes price cover the distance quickly. Some of the reasons are scheduled, and the <a href="/p/economic-calendar-futures">economic calendar guide</a> covers how to read them. Many firms write separate rules for those releases, covered in the <a href="/p/prop-firm-news-trading-rules">news trading rules guide</a>. Other reasons are headlines that sit on no calendar at all. A trader who knows what is scheduled and can see what the market is reacting to at least knows which kind of session this is. What to do with that is your decision and your firm's rules.</p>
+
+<h2>Six things traders get wrong</h2>
+<div class="grid">
+  <div class="card">
+    <h3>"Hitting it fails the account"</h3>
+    <p>Not on the Topstep, Apex, Tradeify, MyFundedFutures or FundedNext Futures pages read here. Each describes a pause until the next session. Take Profit Trader's page does not say, so ask.</p>
+  </div>
+  <div class="card">
+    <h3>"Only closed trades count"</h3>
+    <p>Apex's page counts realized and unrealized losses. FundedNext Futures' page says trading is disabled even if the trade has not been closed.</p>
+  </div>
+  <div class="card">
+    <h3>"It resets at midnight"</h3>
+    <p>The resets stated on the Topstep, Tradeify, Apex and MyFundedFutures pages all fall at 6:00 p.m. Eastern. An evening loss counts toward the next day's session.</p>
+  </div>
+  <div class="card">
+    <h3>"It is the most I can lose today"</h3>
+    <p>In Tradeify's example the account-ending drawdown is $1,500 away while the daily limit is $2,500. The smaller number is the real one.</p>
+  </div>
+  <div class="card">
+    <h3>"Every account has one"</h3>
+    <p>Topstep's is optional in the Combine. Apex's intraday drawdown evaluations have none. Tradeify's Select Flex has none. TradeDay's rule pages list none.</p>
+  </div>
+  <div class="card">
+    <h3>"The amount never changes"</h3>
+    <p>Tradeify's Growth and Lightning limits rise at 6% profit. Apex's Performance Account limit scales by profit tier. FundedNext Futures' level trails the highest end of day balance.</p>
+  </div>
+</div>
+
+<h2>A routine before any session</h2>
+<ol>
+  <li><strong>Open your firm's daily loss limit page for your exact account type.</strong> Find four things: whether you have one, the amount, whether open trades count, and what happens when it is reached.</li>
+  <li><strong>Find the reset time and convert it to your own clock.</strong> Then check whether anything from last evening is already counted against today.</li>
+  <li><strong>Work out the distance to the account-ending floor,</strong> and compare it with the daily limit. Carry the smaller number.</li>
+  <li><strong>Turn that number into points</strong> for the contract and size you trade, with the formula above.</li>
+  <li><strong>Know what is scheduled and keep an eye on what is not.</strong> When price runs with nothing on the calendar, the first question is what the market is reacting to. <a href="/p/what-moves-es-futures">What moves ES futures</a> covers the usual causes.</li>
+</ol>
+<p>The daily limit is one of three numbers that shape a prop account. The floor is covered in the <a href="/p/trailing-drawdown-explained">trailing drawdown guide</a>, and the cap on the best day in the <a href="/p/prop-firm-consistency-rule">consistency rule guide</a>.</p>
+
+</article>
+
+<section class="related" aria-labelledby="related-title">
+  <h2 id="related-title" style="margin-top:0">Related guides</h2>
+  <ul>
+    <li><a href="/p/trailing-drawdown-explained">Trailing drawdown explained</a></li>
+    <li><a href="/p/prop-firm-consistency-rule">The prop firm consistency rule</a></li>
+    <li><a href="/p/prop-firm-news-trading-rules">News trading rules in a prop evaluation</a></li>
+    <li><a href="/p/futures-tick-value-explained">Tick value and point value</a></li>
+    <li><a href="/p/economic-calendar-futures">The economic calendar for futures traders</a></li>
+    <li><a href="/p/what-moves-es-futures">What moves ES futures</a></li>
+  </ul>
+</section>
+
+<section class="cta" aria-labelledby="cta-title">
+  <h2 id="cta-title" style="margin-top:0">The limit is a distance. Know what is moving price across it</h2>
+  <p>The rule page tells you where your daily limit is. It does not tell you why price just covered half of it in a minute. Korvus runs a 24/7 market intelligence terminal for index futures traders, and a free Observer account includes the scored news feed, with impact and direction on each item, so you can see what the market is reacting to while you learn the rules of your account. No cost and no card. Judge the output yourself.</p>
+  <a class="btn" href="/signup">Create a free Observer account</a>
+</section>
+
+<p class="disclaimer">Education only. Nothing on this page is trading advice, a recommendation to buy or sell any instrument, to trade any size or to use any firm, or a promise of any profit or result. Futures trading involves substantial risk of loss and is not suitable for everyone. Prop firm rules are set by each firm and can change at any time; confirm the current rule for your account type with the firm before relying on anything here. Korvus is not affiliated with the firms named, and their names are used only to cite their published rules.</p>
+
+<footer>
+  <p>&copy; BlackCrownVxJ LLC. <a href="/legal">Legal</a> &middot; <a href="/">korvus.industries</a></p>
+</footer>
+</div>
+</body>
+</html>
