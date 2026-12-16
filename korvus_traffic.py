@@ -97,6 +97,25 @@ def referrer_bucket(ref, own_host="korvus.industries"):
     return "other"
 
 
+def first_touch(args, referer, own_host="korvus.industries"):
+    """Where a visitor's first landing came from, as the small dict the session
+    keeps until signup. A tag on the address wins. With no tag, the page that
+    sent the visitor decides (google, crown, brand_site, x ...), so a signup
+    that arrived from search is not booked as direct. Returns None when there
+    is nothing to remember: a direct visit or a click inside Korvus itself."""
+    src = (args.get("utm_source") or "").strip()
+    if src:
+        return {
+            "source": src[:32],
+            "medium": (args.get("utm_medium") or "")[:32],
+            "campaign": (args.get("utm_campaign") or "")[:48],
+        }
+    bucket = referrer_bucket(referer, own_host)
+    if bucket and bucket != "direct":
+        return {"source": bucket, "medium": "referrer", "campaign": ""}
+    return None
+
+
 def summary(days=14):
     """Totals for the last 7 days, the 7 before them, and a per-day series.
     kinds: view_h / view_b (page key), click (button key), step (signup

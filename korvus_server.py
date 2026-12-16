@@ -735,14 +735,20 @@ ADMIN_BEACON = os.environ.get("ADMIN_BEACON", "https://admin.blackcrownvxj.com/a
 @app.before_request
 def _capture_utm():
     """First-touch attribution: the utm params from the visitor's first landing
-    ride the session all the way to signup, so every signup maps to a source."""
+    ride the session all the way to signup, so every signup maps to a source.
+    A landing with no tag is credited to the site that sent it (the Referer
+    header, bucketed to a name like google or crown), never to a person."""
     try:
-        if "utm" not in session and request.args.get("utm_source"):
-            session["utm"] = {
-                "source": (request.args.get("utm_source") or "")[:32],
-                "medium": (request.args.get("utm_medium") or "")[:32],
-                "campaign": (request.args.get("utm_campaign") or "")[:48],
-            }
+        if "utm" not in session:
+            if request.args.get("utm_source"):
+                ref = ""
+            elif request.method == "GET" and not traffic.is_bot(request.headers.get("User-Agent", "")):
+                ref = request.headers.get("Referer", "")
+            else:
+                return
+            touch = traffic.first_touch(request.args, ref)
+            if touch:
+                session["utm"] = touch
     except Exception:
         pass
 
