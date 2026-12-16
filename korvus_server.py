@@ -927,6 +927,28 @@ _ARTICLE_LOOK = (
 )
 
 
+# Guide pages carried no counter of their own: the Board could see hits on
+# /p/ pages but not whether a real browser rendered one, or whether a reader
+# pressed a signup link. This is the same beacon the home page sends, added
+# when the page is served so no guide file changes: one "seen_p_<name>" per
+# render and one "guide_signup" per click on a signup link. Counts only.
+_GUIDE_COUNTER = (
+    '<script>(function(){try{if(!navigator.sendBeacon||navigator.webdriver)return;'
+    'navigator.sendBeacon("/api/k/ev","%s");'
+    'document.addEventListener("click",function(e){'
+    'var a=e.target&&e.target.closest?e.target.closest("a[href]"):null;'
+    'if(a&&/^(https:\\/\\/korvus\\.industries)?\\/signup([?#]|$)/.test(a.getAttribute("href")||""))'
+    '{try{navigator.sendBeacon("/api/k/ev","guide_signup")}catch(_){}}},true);'
+    '}catch(_){}})();</script>\n'
+)
+
+
+def _guide_seen_key(name):
+    """The event key a guide page reports when a real browser renders it.
+    /api/k/ev takes lowercase letters, digits and underscores, 40 at most."""
+    return ("seen_p_" + name.replace("-", "_"))[:40]
+
+
 @app.route("/korvus-article.css")
 def korvus_article_css():
     # the shared look for the public article pages under /p/
@@ -1007,6 +1029,10 @@ def public_marketing_page(name):
     # every article picks up the shared Korvus look; the page's own CSS still loads first
     if "/korvus-article.css" not in html and "</head>" in html:
         html = html.replace("</head>", _ARTICLE_LOOK + "</head>", 1)
+    # and reports a real browser render and signup link clicks, as counts only
+    if "</body>" in html:
+        head, _, tail = html.rpartition("</body>")
+        html = head + (_GUIDE_COUNTER % _guide_seen_key(name)) + "</body>" + tail
     return html
 
 
