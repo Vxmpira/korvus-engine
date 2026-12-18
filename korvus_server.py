@@ -1467,6 +1467,104 @@ def api_compass_events():
 
 
 # ---------------------------------------------------------------------------
+# COMPASS FAVS: starred stocks watched for downsides, with email alerts
+# (korvus_favs.py). Same Operator gate as the rest of the Compass. The Compass
+# crawler runs the checks; these routes only read and change the member's list.
+# ---------------------------------------------------------------------------
+_fav_test_at = {}
+
+
+def _favs_payload():
+    import korvus_favs as favs
+    import korvus_compass as compass
+    rows = favs.list_favs(current_user.id)
+    snaps = compass.fav_snapshots([f["symbol"] for f in rows])
+    out = []
+    for f in rows:
+        sn = snaps.get(f["symbol"]) or {}
+        d = favs.public(f, sn.get("judge_price"))
+        d.update(n=sn.get("name"), p=sn.get("judge_price"), tr=sn.get("trend"), tt=sn.get("trend_tone"),
+                 rd=sn.get("read"), sc=sn.get("score"))
+        out.append(d)
+    u = auth.get_user_by_id(current_user.id) or {}
+    return {"favs": out, "max": favs.MAX_FAVS, "defaults": favs.DEFAULTS,
+            "email_ready": bool(u.get("email") and int(u.get("email_verified") or 0)),
+            "labels": favs.KIND_LABEL, "note": favs.FOOTNOTE}
+
+
+def _json_body():
+    if not request.is_json:
+        return None
+    return request.get_json(silent=True) or {}
+
+
+@app.route("/api/compass/favs", methods=["GET", "POST"])
+def api_compass_favs():
+    """GET: the member's starred stocks. POST {symbol, on}: star or unstar one."""
+    blocked = _compass_gate()
+    if blocked:
+        return blocked
+    import korvus_favs as favs
+    import korvus_compass as compass
+    if request.method == "GET":
+        return jsonify(_favs_payload())
+    data = _json_body()
+    if data is None:
+        return jsonify({"ok": False, "message": "Send JSON."}), 400
+    sym = favs.norm_symbol(data.get("symbol") or "")
+    if not data.get("on", True):
+        favs.remove_fav(current_user.id, sym)
+        return jsonify(dict(_favs_payload(), ok=True, message="Removed from your Favs."))
+    snap = compass.fav_snapshots([sym]).get(sym)
+    if not snap or snap.get("kind") == "etf":
+        return jsonify({"ok": False, "message": "Only stocks on the Compass board can be starred."}), 404
+    ok, msg, _ = favs.add_fav(current_user.id, sym, snap.get("judge_price"), stock=snap)
+    return jsonify(dict(_favs_payload(), ok=ok, message=msg)), (200 if ok else 400)
+
+
+@app.route("/api/compass/favs/<symbol>", methods=["POST"])
+def api_compass_fav_settings(symbol):
+    """Change one fav's alert lines: drop_pct, trail_pct, trend_alert,
+    warn_alert, read_alert, email_on, ref_price, invested."""
+    blocked = _compass_gate()
+    if blocked:
+        return blocked
+    import korvus_favs as favs
+    data = _json_body()
+    if data is None:
+        return jsonify({"ok": False, "message": "Send JSON."}), 400
+    ok, msg, _ = favs.update_settings(current_user.id, symbol, data)
+    return jsonify(dict(_favs_payload(), ok=ok, message=msg)), (200 if ok else 400)
+
+
+@app.route("/api/compass/favs/<symbol>/test", methods=["POST"])
+def api_compass_fav_test(symbol):
+    """Send the member a sample alert at their own address. Once per 10 minutes."""
+    blocked = _compass_gate()
+    if blocked:
+        return blocked
+    import time as _t
+    import korvus_favs as favs
+    import korvus_compass as compass
+    if _json_body() is None:
+        return jsonify({"ok": False, "message": "Send JSON."}), 400
+    fav = favs.get_fav(current_user.id, symbol)
+    if not fav:
+        return jsonify({"ok": False, "message": "Star the stock first."}), 404
+    last = _fav_test_at.get(current_user.id, 0)
+    if _t.time() - last < 600:
+        return jsonify({"ok": False, "message": "A test was just sent. Try again in a few minutes."}), 429
+    u = auth.get_user_by_id(current_user.id) or {}
+    if not favs.can_email(u):
+        return jsonify({"ok": False, "message": "Verify your email on the Account page first."}), 400
+    _fav_test_at[current_user.id] = _t.time()
+    snap = compass.fav_snapshots([fav["symbol"]]).get(fav["symbol"]) or {}
+    sent = favs.send_test(u, fav, snap.get("judge_price"), auth.SITE_URL)
+    return jsonify({"ok": bool(sent), "message": ("Test sent to your account email." if sent
+                                                   else "The test email could not be sent.")})
+
+
+# ---------------------------------------------------------------------------
 # KORVUS CRYPTO COMPASS: the crypto setups board (Operator feature, same gate
 # as the Compass). CRYPTO_FREE=1 opens it to every signed-in member.
 # ---------------------------------------------------------------------------
@@ -1639,6 +1737,11 @@ def account_delete():
     gone = auth.delete_user(current_user.id)
     if not gone:
         return jsonify({"ok": False, "message": "Account not found."}), 404
+    try:
+        import korvus_favs
+        korvus_favs.delete_user_favs(gone["id"])
+    except Exception as e:
+        print(f"  [account] compass favs cleanup failed: {e}")
     try:
         wl = os.path.join(HERE, f"watchlist_{gone['id']}.json")
         if os.path.exists(wl):
