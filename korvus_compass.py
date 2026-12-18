@@ -1988,6 +1988,8 @@ def run_forever():
     except Exception as e:
         print(f"  [compass] crypto board did not start: {e}")
     _loop("feed", lambda: 60 if edgar._edgar_open_now() else 300, job_feed)
+    # starred stocks: downside email alerts (korvus_favs.py)
+    _loop("favs", lambda: (120 if (LIVE and market_open_now()) else 300), job_fav_alerts)
     if LIVE:
         first = [True]
 
@@ -2011,6 +2013,28 @@ def run_forever():
             except Exception:
                 pass
         _stop.wait(TICK_SECONDS)
+
+
+# ----------------------------------------------------------------------------
+# FAVS: members' starred stocks, watched for downsides (korvus_favs.py)
+# ----------------------------------------------------------------------------
+def fav_price(s: dict) -> Optional[float]:
+    """The price a fav is judged by: the live quote while it is fresh, else the last close."""
+    lv = _live_fields(s)
+    return lv.get("lp") or s.get("price")
+
+
+def job_fav_alerts(verbose: bool = False) -> dict:
+    import korvus_favs as favs
+    import korvus_auth as auth
+    out = favs.check_all(load_stock=lambda sym: load_stock(sym),
+                         price_of=fav_price,
+                         get_user=auth.get_user_by_id,
+                         site_url=auth.SITE_URL)
+    status_set("favs", at=iso(), **out)
+    if verbose or out.get("emails"):
+        print(f"  [compass] favs: {out}")
+    return out
 
 
 # ----------------------------------------------------------------------------
@@ -2082,6 +2106,7 @@ def api_list() -> dict:
             "pd": s["price_date"],
         }, **_live_fields(s)))
     st = _status(c)
+    st.pop("favs", None)            # member alert counts stay on the admin side
     asof = c.execute("SELECT MAX(price_date) m FROM stocks").fetchone()["m"]
     c.close()
     order = list(ETFS)
@@ -2113,6 +2138,26 @@ def api_stock(symbol: str) -> Optional[dict]:
     s["disclaimer"] = DISCLAIMER
     s["weights"] = WEIGHTS
     return s
+
+
+def fav_snapshots(symbols: list) -> dict:
+    """Small read-only rows for the Favs panel: {symbol: {price, trend, ...}}."""
+    syms = [norm_symbol(x) for x in symbols if x][:100]
+    c = _ro()
+    if not c or not syms:
+        if c:
+            c.close()
+        return {}
+    q = ",".join("?" * len(syms))
+    rows = c.execute(f"SELECT symbol, name, kind, price, price_date, trend, trend_tone, read, score, tier, "
+                     f"live_price, live_chg, live_utc FROM stocks WHERE symbol IN ({q})", syms).fetchall()
+    c.close()
+    out = {}
+    for r in rows:
+        s = dict(r)
+        s["judge_price"] = fav_price(s)
+        out[s["symbol"]] = s
+    return out
 
 
 def api_events(limit: int = 80, symbol: str = "") -> list:

@@ -96,6 +96,22 @@
   td{padding:10px 8px;border-bottom:1px solid var(--line-soft);text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums;}
   tbody tr{cursor:pointer;} tbody tr:hover{background:var(--panel-2);}
   .rk{color:var(--ink-faint);font-family:var(--mono);font-size:12px;width:34px;}
+  /* Favs: starred stocks watched for downsides */
+  .star{background:transparent;border:0;padding:0 6px 0 0;margin:0;cursor:pointer;color:var(--ink-faint);font-size:15px;line-height:1;vertical-align:-1px;}
+  .star:hover{color:var(--sec);} .star.on{color:var(--sec);}
+  .dhead .star{border:1px solid var(--line);border-radius:9px;height:34px;padding:0 11px;font-family:var(--mono);font-size:11.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--ink-dim);white-space:nowrap;}
+  .dhead .star.on{border-color:var(--sec);color:var(--sec);background:var(--sec-soft);}
+  .favs.on{border-color:color-mix(in srgb,var(--sec) 45%,var(--line));}
+  .fform{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:10px 14px;margin-top:14px;}
+  .fform label{display:flex;flex-direction:column;gap:5px;font-size:11.5px;color:var(--ink-faint);}
+  .fform input,.fform select{background:var(--panel-2);border:1px solid var(--line);color:var(--ink);border-radius:9px;padding:8px 10px;font:inherit;font-size:13px;}
+  .fchk{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:8px 14px;margin-top:14px;font-size:13px;color:var(--ink-dim);}
+  .fchk label{display:flex;gap:8px;align-items:center;cursor:pointer;}
+  .fact{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:14px;}
+  .fmsg{font-size:12.5px;color:var(--ink-dim);margin:10px 0 0;min-height:1em;}
+  .toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--panel);border:1px solid var(--line);color:var(--ink);
+    padding:10px 16px;border-radius:10px;z-index:60;font-size:13px;display:none;max-width:90vw;}
+  .toast.on{display:block;}
   .tk b{font-family:var(--mono);font-weight:600;font-size:13px;} .tk span{display:block;color:var(--ink-faint);font-size:11.5px;
     max-width:150px;overflow:hidden;text-overflow:ellipsis;}
   .cc{font-family:var(--mono);font-size:11px;font-style:normal;letter-spacing:.06em;color:var(--sec);border:1px solid var(--line);border-radius:4px;padding:0 4px;margin-left:6px;vertical-align:1px;}
@@ -286,7 +302,7 @@
     <div class="card">
       <div class="controls">
         <input id="q" type="search" placeholder="Search ticker or company" autocomplete="off" spellcheck="false">
-        <div class="seg" id="idxSeg"><button data-v="" class="on">All</button><button data-v="sp">S&amp;P 500</button><button data-v="nd">Nasdaq-100</button><button data-v="gl">International</button></div>
+        <div class="seg" id="idxSeg"><button data-v="" class="on">All</button><button data-v="sp">S&amp;P 500</button><button data-v="nd">Nasdaq-100</button><button data-v="gl">International</button><button data-v="fav" title="Stocks you starred">&#9733; Favs</button></div>
         <button class="pill" id="filtBtn" type="button" aria-expanded="false">Filters</button>
         <select id="readSel" aria-label="Read"><option value="">Any read</option><option value="bull">Bullish</option><option value="neut">Neutral</option><option value="bear">Bearish</option></select>
         <select id="tierSel" aria-label="Tier"><option value="">Any tier</option><option>Top rated</option><option>Strong</option><option>Solid</option><option>Mixed</option><option>Weak</option></select>
@@ -310,6 +326,7 @@
 </div>
 
 <div class="scrim" id="scrim"></div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
 <aside class="drawer" id="drawer" aria-hidden="true">
   <div class="dhead" id="dhead"></div>
   <div class="dbody" id="dbody"></div>
@@ -366,7 +383,7 @@ function spark(a, tone){
 function filtered(){
   const q = filt.q.trim().toLowerCase();
   let rows = ALL.filter(x => (!q || x.s.toLowerCase().indexOf(q) === 0 || (x.n || '').toLowerCase().indexOf(q) >= 0)
-    && (!filt.idx || x[filt.idx]) && (!filt.rd || x.rd === filt.rd) && (!filt.ti || x.ti === filt.ti) && (!filt.sec || x.sec === filt.sec) && (!filt.co || x.co === filt.co));
+    && (!filt.idx || (filt.idx === 'fav' ? !!FAVS[x.s] : x[filt.idx])) && (!filt.rd || x.rd === filt.rd) && (!filt.ti || x.ti === filt.ti) && (!filt.sec || x.sec === filt.sec) && (!filt.co || x.co === filt.co));
   const k = sortKey, rdRank = {bull:2, neut:1, bear:0};
   rows.sort((a, b) => {
     let va = a[k], vb = b[k];
@@ -389,12 +406,14 @@ function renderTable(){
   const rows = filtered();
   const note = '<tr><td colspan="12"><div class="empty"><b>The crawler is building the board.</b><br>It walks several hundred companies on its first pass: prices, SEC filings, then analyst data. Scores appear here as each stock fills in. Check back in a little while.</div></td></tr>';
   if(!ALL.length){ $('tbody').innerHTML = note; $('more').innerHTML = ''; return; }
-  if(ALL.length && !rows.length){ $('tbody').innerHTML = '<tr><td colspan="12"><div class="empty">No stocks match those filters.</div></td></tr>'; $('more').innerHTML = ''; return; }
+  if(ALL.length && !rows.length){ $('tbody').innerHTML = '<tr><td colspan="12"><div class="empty">' + (filt.idx === 'fav' && !Object.keys(FAVS).length
+      ? '<b>No Favs yet.</b><br>Tap the star next to a stock to watch it. Compass emails you if it drops a set amount or its long-term trend turns down.'
+      : 'No stocks match those filters.') + '</div></td></tr>'; $('more').innerHTML = ''; return; }
   const html = rows.slice(0, shown).map((x, i) => {
     const sc = num(x.sc);
     return '<tr data-s="' + esc(x.s) + '"' + (x.hl ? ' title="' + esc(x.hl) + '"' : '') + '>'
       + '<td class="l rk">' + (i + 1) + '</td>'
-      + '<td class="l tk"><b>' + esc(x.s) + '</b>' + (x.co && x.co !== 'US' ? '<i class="cc" title="' + esc(x.cn || x.co) + '">' + esc(x.co) + '</i>' : '') + '<span>' + esc(x.n || '') + '</span></td>'
+      + '<td class="l tk">' + starBtn(x.s) + '<b>' + esc(x.s) + '</b>' + (x.co && x.co !== 'US' ? '<i class="cc" title="' + esc(x.cn || x.co) + '">' + esc(x.co) + '</i>' : '') + '<span>' + esc(x.n || '') + '</span></td>'
       + '<td><span class="sc"><span class="bar"><i style="width:' + (sc || 0) + '%;background:' + scoreColor(sc) + '"></i></span><b>' + (sc === null ? '·' : Math.round(sc)) + '</b></span><span class="tier">' + esc(x.ti || '') + '</span></td>'
       + '<td><span class="rd ' + esc(x.rd || 'neut') + '">' + READ[x.rd || 'neut'] + '</span></td>'
       + '<td class="trc"><span class="trd"><span class="hide-m">' + esc(x.tr || 'Pending') + '</span>' + spark(x.sp_, x.tt) + '</span></td>'
@@ -523,8 +542,9 @@ function renderDetail(s){
   CUR = s;
   $('dhead').innerHTML = '<div style="flex:1;min-width:0"><h2>' + esc(s.symbol) + '</h2><div class="nm">' + esc(s.name || '') + '</div></div>'
     + '<div class="px">' + px(lv.lp != null ? lv.lp : s.price) + '<small>' + pctC(lv.lp != null ? lv.lc : s.chg_1d, 2) + ' <span class="mu">' + (lv.lp != null ? '<span class="livedot" style="margin-left:4px"></span>live' : esc(s.price_date ? day(s.price_date) : '')) + '</span></small></div>'
+    + (isFund ? '' : '<button class="star' + (FAVS[s.symbol] ? ' on' : '') + '" id="favBtn" type="button">' + (FAVS[s.symbol] ? '&#9733; In Favs' : '&#9734; Add to Favs') + '</button>')
     + '<button class="x" id="closeBtn" type="button" aria-label="Close">✕</button>';
-  let h = '';
+  let h = isFund ? '' : '<div id="favBox"></div>';
   if(isFund){
     h += '<div class="sect brief"><h4>' + esc(s.name) + ' index fund <span class="rd ' + esc(s.read || 'neut') + '">' + esc(s.trend || 'Pending') + '</span></h4><p>' + esc(s.note || '')
       + ' An index fund holds every company in its index, so there is no single company to score. Compass shows its long-term trend only.</p></div>';
@@ -607,10 +627,90 @@ function renderDetail(s){
   h += '<p class="disc" style="margin:0;border:0;padding:0">' + esc(s.disclaimer || '') + '</p>';
   $('dbody').innerHTML = h;
   $('closeBtn').onclick = closeDetail;
+  if(!isFund){ $('favBtn').onclick = () => toggleFav(s.symbol); renderFavBox(); }
   const tg = $('rangeTog');
   if(tg) tg.onclick = e => { const bt = e.target.closest('button'); if(!bt || !CUR) return; RANGE = bt.dataset.r;
     Array.from(tg.children).forEach(x => x.classList.toggle('on', x === bt));
     $('chartBox').innerHTML = chart(RANGE === '5y' ? CUR.chart5 : CUR.chart); };
+}
+
+/* ---- Favs: starred stocks, watched for downsides, email alerts ---- */
+let FAVS = {}, FAVMETA = {};
+function setFavs(d){ FAVMETA = d || {}; FAVS = {}; ((d && d.favs) || []).forEach(f => { FAVS[f.s] = f; }); }
+async function loadFavs(){ try{ const r = await fetch('/api/compass/favs', {cache:'no-store'}); if(r.ok) setFavs(await r.json()); }catch(e){} }
+function starBtn(sym){ const on = !!FAVS[sym];
+  return '<button class="star' + (on ? ' on' : '') + '" type="button" data-fav="' + esc(sym) + '" title="' + (on ? 'In your Favs. Tap to stop watching' : 'Add to Favs: get an email on downsides') + '" aria-label="' + (on ? 'Remove ' : 'Add ') + esc(sym) + (on ? ' from' : ' to') + ' Favs" aria-pressed="' + on + '">' + (on ? '&#9733;' : '&#9734;') + '</button>'; }
+let toastT = 0;
+function toast(m){ const t = $('toast'); t.textContent = m; t.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('on'), 3500); }
+async function favPost(url, body){
+  try{
+    const r = await fetch(url, {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(body || {})});
+    if(r.status === 401 || r.status === 403){ location.href = '/upgrade?from=compass'; return null; }
+    let d = {}; try{ d = await r.json(); }catch(e){}
+    if(d.favs) setFavs(d);
+    return d;
+  }catch(e){ return {ok:false, message:'Could not reach Korvus. Try again in a moment.'}; }
+}
+function favRefresh(sym){
+  renderTable();
+  if(CUR && CUR.symbol === sym && $('favBtn')){ const on = !!FAVS[sym];
+    $('favBtn').classList.toggle('on', on); $('favBtn').innerHTML = on ? '&#9733; In Favs' : '&#9734; Add to Favs'; renderFavBox(); }
+}
+async function toggleFav(sym){
+  if(!sym) return;
+  const on = !FAVS[sym], d = await favPost('/api/compass/favs', {symbol:sym, on:on});
+  if(!d) return;
+  if(d.ok === false) toast(d.message || 'Could not update your Favs.');
+  else toast(on ? sym + ' added to Favs. Compass will email you on downsides.' : sym + ' removed from Favs.');
+  favRefresh(sym);
+}
+function pctOpts(cur, label){
+  const ch = [0, 5, 7.5, 10, 15, 20, 25, 30, 40, 50]; if(ch.indexOf(cur) < 0 && cur) ch.push(cur); ch.sort((a, b) => a - b);
+  return ch.map(v => '<option value="' + v + '"' + (v === cur ? ' selected' : '') + '>' + (v ? v + '% ' + label : 'Off') + '</option>').join('');
+}
+function renderFavBox(){
+  const box = $('favBox'); if(!box || !CUR) return;
+  const sym = CUR.symbol, f = FAVS[sym];
+  if(!f){
+    box.innerHTML = '<div class="sect favs"><h3>Downside alerts <em>research, not advice</em></h3><p class="mu" style="margin:0 0 12px;line-height:1.5">Star ' + esc(sym)
+      + ' and Compass emails you if it drops a set amount, gives back gains from its high, or its long-term trend turns down. You pick the lines.</p>'
+      + '<button class="pill" id="favAdd" type="button">&#9734; Add ' + esc(sym) + ' to Favs</button></div>';
+    $('favAdd').onclick = () => toggleFav(sym); return;
+  }
+  const lab = FAVMETA.labels || {}, last = Object.keys(f.last || {}).sort((a, b) => String(f.last[b]).localeCompare(String(f.last[a])));
+  let h = '<div class="sect favs on"><h3>Watching ' + esc(sym) + ' for downsides <em>since ' + esc(day(f.since)) + '</em></h3><div class="stats">'
+    + st(f.ref_src === 'member' ? 'Your buy price' : 'Price when starred', px(f.ref), 'Your reference')
+    + st('Since then', pctC(f.chg, 1), 'Now ' + px(f.p))
+    + (num(f.value) !== null ? st('Your amount', px(f.value), 'You put in ' + px(f.inv)) : '')
+    + st('Drop alert', f.drop_at ? px(f.drop_at) : 'Off', f.drop ? f.drop + '% under your price' : '')
+    + st('High-water alert', f.trail_at ? px(f.trail_at) : 'Off', f.trail ? f.trail + '% off the high of ' + px(f.peak) : '')
+    + st('Trend now', esc(f.tr || 'Pending'), f.trend ? 'Email if it turns down' : 'Trend alert off') + '</div>';
+  h += '<div class="fform">'
+    + '<label>Your buy price (optional)<input id="fRef" type="number" min="0" step="0.01" inputmode="decimal" placeholder="' + esc(f.ref ? Number(f.ref).toFixed(2) : '') + '" value="' + (f.ref_src === 'member' && f.ref ? esc(f.ref) : '') + '"></label>'
+    + '<label>Amount you put in (optional)<input id="fInv" type="number" min="0" step="0.01" inputmode="decimal" placeholder="e.g. 20" value="' + (f.inv ? esc(f.inv) : '') + '"></label>'
+    + '<label>Email if it drops below your price<select id="fDrop">' + pctOpts(f.drop, 'drop') + '</select></label>'
+    + '<label>Email if it falls from its high<select id="fTrail">' + pctOpts(f.trail, 'off the high') + '</select></label></div>'
+    + '<div class="fchk">'
+    + '<label><input type="checkbox" id="fTrend"' + (f.trend ? ' checked' : '') + '>Long-term trend turns into a downtrend</label>'
+    + '<label><input type="checkbox" id="fWarn"' + (f.warn ? ' checked' : '') + '>Early warning: it leaves its uptrend</label>'
+    + '<label><input type="checkbox" id="fRead"' + (f.read ? ' checked' : '') + '>Compass read turns bearish</label>'
+    + '<label><input type="checkbox" id="fEmail"' + (f.email ? ' checked' : '') + '>Send these by email</label></div>'
+    + '<div class="fact"><button class="pill" id="fSave" type="button">Save</button><button class="pill" id="fTest" type="button">Send me a test email</button>'
+    + '<button class="pill" id="fDel" type="button">Remove from Favs</button></div>'
+    + '<p class="fmsg" id="fMsg">' + (FAVMETA.email_ready === false ? 'Verify your email on the Account page to get these alerts.' : '') + '</p>';
+  if(last.length) h += '<div class="mu" style="font-size:12px;margin-top:6px">Last emails: ' + last.map(k => esc(lab[k] || k) + ' ' + esc(day(f.last[k]))).join(' · ') + '</div>';
+  h += '<p class="mu" style="font-size:11.5px;line-height:1.5;margin:10px 0 0">Checked against ' + (META.live ? 'live prices during the session' : 'each day\'s close') + '. Each alert sends once when its line is crossed, then waits for the stock to recover, with at most one email of each kind every 3 days. ' + esc(FAVMETA.note || '') + '</p></div>';
+  box.innerHTML = h;
+  $('fSave').onclick = async () => {
+    $('fMsg').textContent = 'Saving…';
+    const d = await favPost('/api/compass/favs/' + encodeURIComponent(sym), {ref_price:$('fRef').value, invested:$('fInv').value,
+      drop_pct:Number($('fDrop').value), trail_pct:Number($('fTrail').value), trend_alert:$('fTrend').checked, warn_alert:$('fWarn').checked,
+      read_alert:$('fRead').checked, email_on:$('fEmail').checked});
+    if(!d) return; renderFavBox(); if($('fMsg')) $('fMsg').textContent = d.message || '';
+  };
+  $('fTest').onclick = async () => { $('fMsg').textContent = 'Sending…'; const d = await favPost('/api/compass/favs/' + encodeURIComponent(sym) + '/test', {});
+    if(d && $('fMsg')) $('fMsg').textContent = d.message || ''; };
+  $('fDel').onclick = () => toggleFav(sym);
 }
 
 async function openDetail(sym){
@@ -629,7 +729,7 @@ function closeDetail(){ $('scrim').classList.remove('on'); $('drawer').classList
 
 async function load(){
   try{
-    const [a, b] = await Promise.all([fetch('/api/compass/list', {cache:'no-store'}), fetch('/api/compass/events?limit=60', {cache:'no-store'})]);
+    const [a, b] = await Promise.all([fetch('/api/compass/list', {cache:'no-store'}), fetch('/api/compass/events?limit=60', {cache:'no-store'}), loadFavs()]);
     if(a.status === 403 || a.status === 401){ location.href = '/upgrade?from=compass'; return; }
     const d = await a.json(); ALL = d.stocks || []; META = d;
     const secs = Array.from(new Set(ALL.map(x => x.sec).filter(Boolean))).sort(), sel = $('secSel'), cur = sel.value;
@@ -645,7 +745,8 @@ async function load(){
 
 $('thead').addEventListener('click', e => { const th = e.target.closest('th'); if(!th) return; const k = th.dataset.k; if(k === 'rk') return;
   if(sortKey === k) sortDir = -sortDir; else { sortKey = k; sortDir = (k === 's' || k === 'tr') ? 1 : -1; } renderHead(); renderTable(); });
-$('tbody').addEventListener('click', e => { const tr = e.target.closest('tr[data-s]'); if(tr) openDetail(tr.dataset.s); });
+$('tbody').addEventListener('click', e => { const st = e.target.closest('.star'); if(st){ e.stopPropagation(); toggleFav(st.dataset.fav); return; }
+  const tr = e.target.closest('tr[data-s]'); if(tr) openDetail(tr.dataset.s); });
 $('fundsWrap').addEventListener('click', e => { const b = e.target.closest('.fund'); if(b) openDetail(b.dataset.s); });
 $('events').addEventListener('click', e => { const ev = e.target.closest('.ev'); if(ev) openDetail(ev.dataset.s); });
 $('q').addEventListener('input', e => { filt.q = e.target.value; shown = PAGE; renderTable(); });
