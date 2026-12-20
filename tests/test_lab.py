@@ -141,7 +141,8 @@ def test_two_weeks_of_quant():
                              "impact": rng.choice(["high", "med"]), "direction": rng.choice(["bull", "bear"]),
                              "instruments": json.dumps(["MNQ", "MES"]), "confidence": rng.choice([55, 65, 75, 85])})
                 n += 1
-            q = {"MNQ": {"price": px["MNQ"]}, "MES": {"price": px["MES"]}, "_meta": {"provider": "databento"}}
+            q = {"MNQ": {"price": px["MNQ"], "asof": t.timestamp()}, "MES": {"price": px["MES"], "asof": t.timestamp()},
+                 "_meta": {"provider": "databento"}}
             lab.tick(t, lambda syms: q, lambda since: [x for x in news if dt.datetime.fromisoformat(x["created_at"]) >= since])
             t += dt.timedelta(minutes=1)
     _quiet(run)
@@ -299,6 +300,132 @@ def test_idle_on_the_proxy_feed():
     r = _quiet(lambda: lab.tick(dt.datetime(2026, 12, 1, 15, 0, tzinfo=UTC),
                                 lambda s: {"MNQ": {"price": 1}, "_meta": {"provider": "finnhub"}}, lambda s: []))
     assert r["feed_ok"] is False and r["entries"] == 0
+
+
+def _feed_db():
+    """A fresh lab database with the quant rules in place and one MNQ long open,
+    target and stop far away, time limit at 11:00 AM ET on Thursday Dec 17th."""
+    lab.DB_PATH = os.path.join(tempfile.mkdtemp(prefix="lab_feed_"), "lab.db")
+    lab.db_init()
+    c = lab.db()
+    t0 = dt.datetime(2026, 12, 17, 15, 0, tzinfo=UTC)                         # 10 AM ET, Thursday
+    p = {"target": 2.0, "stop": 1.0, "hold": 120, "session": "all", "protect": 0, "regime": "any", "lookback": 120, "buffer": 0.2}
+    c.execute("""INSERT INTO strategies (id,sym,gen,parent,family,params,status,created_utc,why,state,era)
+                 VALUES ('MNQ-101','MNQ',1,NULL,'breakout',?, 'active', ?, 'test', '{}', ?)""", (json.dumps(p), t0.isoformat(), lab.RULES))
+    c.execute("""INSERT INTO trades (strat,sym,side,entry_utc,entry_px,target_px,stop_px,deadline_utc,status,note,init_stop_px,mfe,mae,qty,risk_usd)
+                 VALUES ('MNQ-101','MNQ','long',?,28000,29000,27000,?, 'open','test',27000,0,0,1,150)""",
+              (t0.isoformat(), (t0 + dt.timedelta(hours=1)).isoformat()))
+    for sym in lab.MARKETS:
+        c.execute("INSERT INTO meta (k,v) VALUES (?,?)", (f"rules_{sym}", lab.RULES))
+    c.commit(); c.close()
+    return t0
+
+
+def _q(t, mnq, mes, age_sec=0.0, asof=True):
+    one = lambda px: dict({"price": px}, **({"asof": t.timestamp() - age_sec} if asof else {}))
+    return {"MNQ": one(mnq), "MES": one(mes), "_meta": {"provider": "databento"}}
+
+
+def test_stale_price_pauses_the_market():
+    """A reconnect replays the day through the feed, so for a minute the quote
+    can carry a price from hours ago. The lab must not save it as this minute's
+    bar or manage a trade against it (Dec 18th, 11:08 AM ET: 7 stops on a 3 AM
+    price)."""
+    keep = lab.DB_PATH
+    try:
+        t0 = _feed_db()
+        ticks = []
+        for k in range(5):                                                    # fresh: bars go on file
+            ticks.append(_quiet(lambda: lab.tick(t0 + dt.timedelta(minutes=k), lambda s: _q(t0 + dt.timedelta(minutes=k), 28000.0, 7000.0), lambda s: [])))
+        for k in range(5, 10):                                                # replayed 3 AM price, 7 hours old, far through the stop
+            ticks.append(_quiet(lambda: lab.tick(t0 + dt.timedelta(minutes=k), lambda s: _q(t0 + dt.timedelta(minutes=k), 26500.0, 6800.0, age_sec=7 * 3600), lambda s: [])))
+        r = _quiet(lambda: lab.tick(t0 + dt.timedelta(minutes=10), lambda s: _q(t0 + dt.timedelta(minutes=10), 28010.0, 7001.0), lambda s: []))
+        assert all(x["stale"] == [] for x in ticks[:5]) and all(x["stale"] == ["MES", "MNQ"] for x in ticks[5:]), ticks
+        assert r["stale"] == [] and r["exits"] == 0
+        c = lab.db()
+        px = [b["px"] for b in c.execute("SELECT px FROM bars WHERE sym='MNQ' ORDER BY ts")]
+        assert px == [28000.0] * 5 + [28010.0], px                            # no stale bar on file
+        tr = dict(c.execute("SELECT * FROM trades WHERE strat='MNQ-101'").fetchone())
+        assert tr["status"] == "open" and tr["mae"] == 0, tr                  # never worked against the stale price
+        log = [dict(x) for x in c.execute("SELECT sym,kind,text FROM log WHERE sym='MNQ' AND kind='feed' ORDER BY id")]
+        assert len(log) == 2 and "paused" in log[0]["text"] and "7.0 hours old" in log[0]["text"], log
+        assert "fresh price again after 5 min" in log[1]["text"], log
+        last = json.loads(lab.meta_get(c, "last_tick"))
+        assert last["stale"] == {} and lab.meta_get(c, "stale_MNQ") == ""
+        c.close()
+    finally:
+        lab.DB_PATH = keep
+
+
+def test_undated_or_missing_price_is_stale():
+    keep = lab.DB_PATH
+    try:
+        t0 = _feed_db()
+        r = _quiet(lambda: lab.tick(t0, lambda s: _q(t0, 28000.0, 7000.0, asof=False), lambda s: []))
+        assert r["stale"] == ["MES", "MNQ"] and r["feed_ok"] is True
+        r = _quiet(lambda: lab.tick(t0 + dt.timedelta(minutes=1), lambda s: {"_meta": {"provider": "databento"}}, lambda s: []))
+        assert r["stale"] == ["MES", "MNQ"]
+        r = _quiet(lambda: lab.tick(t0 + dt.timedelta(minutes=2), lambda s: _q(t0 + dt.timedelta(minutes=2), 28000.0, 7000.0, age_sec=110), lambda s: []))
+        assert r["stale"] == []                                               # a 1 minute bar a couple of minutes old is fine
+        c = lab.db()
+        assert c.execute("SELECT COUNT(*) n FROM bars").fetchone()["n"] == 2
+        c.close()
+    finally:
+        lab.DB_PATH = keep
+
+
+def test_paused_trade_still_closes_on_time():
+    """With the market paused (a dead feed, a lapsed data plan, the ETF proxy),
+    a trade that reaches its time limit is closed at the last fresh price on
+    file rather than left open for days and filled at whatever price the feed
+    shows when it comes back."""
+    keep = lab.DB_PATH
+    try:
+        t0 = _feed_db()
+        for k in range(3):
+            _quiet(lambda: lab.tick(t0 + dt.timedelta(minutes=k), lambda s: _q(t0 + dt.timedelta(minutes=k), 28040.0, 7000.0), lambda s: []))
+        before = t0 + dt.timedelta(minutes=59)
+        r = _quiet(lambda: lab.tick(before, lambda s: {"MNQ": {"price": 1}, "_meta": {"provider": "finnhub"}}, lambda s: []))
+        assert r["feed_ok"] is False and r["exits"] == 0
+        r = _quiet(lambda: lab.tick(t0 + dt.timedelta(hours=1), lambda s: {"_meta": {"provider": "databento"}}, lambda s: []))
+        assert r["exits"] == 1 and r["entries"] == 0
+        c = lab.db()
+        tr = dict(c.execute("SELECT * FROM trades WHERE strat='MNQ-101'").fetchone())
+        assert tr["status"] == "closed" and tr["reason"] == "feed paused: closed at last fresh price", tr
+        assert tr["exit_px"] == 28040.0 - 0.25 and abs(tr["pnl"] - ((28039.75 - 28000) * 2 - lab.COMMISSION_RT)) < 1e-6, tr
+        log = [x["text"] for x in c.execute("SELECT text FROM log WHERE kind='exit'")]
+        assert len(log) == 1 and "the last fresh price (10:02 AM ET)" in log[0], log
+        c.close()
+    finally:
+        lab.DB_PATH = keep
+
+
+def test_feed_stamps_each_price_with_its_bar_time():
+    """The feed client is where the replay happens, so it is where each price
+    gets its time: the time of the bar it came from, replayed or live."""
+    import types
+    import korvus_databento as kd
+    kd._SETTLE_CACHE = os.path.join(tempfile.mkdtemp(prefix="lab_kd_"), "settle.json")
+    c = kd.DatabentoMD("test-key")
+    live_t = dt.datetime(2026, 12, 18, 16, 7, tzinfo=UTC).timestamp()          # 11:07 AM ET
+    night_t = dt.datetime(2026, 12, 18, 8, 8, tzinfo=UTC).timestamp()          # 3:08 AM ET
+    bar = lambda iid, px, ts: types.SimpleNamespace(instrument_id=iid, open=int(px * 1e9), high=int(px * 1e9),
+                                                    low=int(px * 1e9), close=int(px * 1e9), ts_event=int(ts * 1e9))
+    c._handle(types.SimpleNamespace(stype_in_symbol="MNQ.c.0", stype_out_symbol="MNQH7", instrument_id=7))
+    c._handle(bar(7, 27886.25, live_t))
+    q = c.get(["MNQ"])["MNQ"]
+    assert q["price"] == 27886.25 and q["asof"] == live_t, q
+    c._handle(bar(7, 27503.50, night_t))                                       # a reconnect replays the night
+    q = c.get(["MNQ"])["MNQ"]
+    assert q["price"] == 27503.50 and q["asof"] == night_t, q
+    keep = lab.DB_PATH
+    try:
+        t0 = _feed_db()
+        now = dt.datetime.fromtimestamp(live_t + 60, UTC)
+        r = _quiet(lambda: lab.tick(now, lambda s: {"MNQ": q, "_meta": {"provider": "databento"}}, lambda s: []))
+        assert "MNQ" in r["stale"] and r["exits"] == 0
+    finally:
+        lab.DB_PATH = keep
 
 
 if __name__ == "__main__":

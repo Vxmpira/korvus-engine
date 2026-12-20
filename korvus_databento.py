@@ -764,6 +764,7 @@ class DatabentoMD:
                     self._sess[root] = skey
                     self._sess_settle[root] = None
                     q = {"price": c,
+                         "asof": ts_utc.timestamp(),
                          "open": o if o is not None else c,
                          "high": hi if hi is not None else c,
                          "low": lo if lo is not None else c,
@@ -771,6 +772,10 @@ class DatabentoMD:
                          "prev_close": self._settle.get(root, 0.0)}
                 else:
                     q["price"] = c
+                    # when the bar behind this price happened. A reconnect
+                    # replays the day through this handler, so a consumer that
+                    # must not act on an old price (the futures lab) checks this.
+                    q["asof"] = ts_utc.timestamp()
                     if hi is not None:
                         q["high"] = max(q.get("high", hi), hi)
                     if lo is not None:
