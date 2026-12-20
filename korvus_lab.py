@@ -87,6 +87,13 @@
      on it. A trade that reaches its time limit or the 5 PM flat while its
      market is paused is closed at the last fresh price on file, and the book
      says so.
+   - The lab sees the quarterly CONTRACT ROLL. Each price carries the contract
+     it came from. When the front contract changes (December to March, say),
+     open trades are closed at the old contract's last price with the reason
+     "contract roll", as a real trader would have to close or roll there, and
+     the bars on file are shifted by the gap between the two contracts so no
+     look-back, tape test or headline reaction reads the gap as a market move.
+     A price from an older contract than the one on file is treated as stale.
 ==============================================================================
 """
 import os
@@ -937,6 +944,76 @@ def _close_stranded(conn, sym, now_et, now_utc):
     return n
 
 
+MONTH_CODES = "FGHJKMNQUVXZ"
+
+
+def contract_rank(code):
+    """Sortable number for a CME contract code such as 'MESH7' (March 2027) or
+    'MNQZ26', or None when the code is not one. A one digit year is read as the
+    nearest year to come, so H0 sorts after Z9."""
+    c = (code or "").strip().upper()
+    i = len(c)
+    while i and c[i - 1].isdigit():
+        i -= 1
+    yr, mon = c[i:], c[i - 1:i] if i else ""
+    if not yr or len(yr) > 2 or not mon or mon not in MONTH_CODES:
+        return None
+    y = int(yr)
+    this_year = dt.date.today().year
+    if len(yr) == 1:
+        y = this_year // 10 * 10 + y
+        if y < this_year - 1:                    # H0 seen in 2029 is 2030
+            y += 10
+    else:
+        y += this_year // 100 * 100
+    return y * 12 + MONTH_CODES.index(mon)
+
+
+def _contract_check(conn, sym, qt):
+    """'same' | 'first' | 'roll' | 'older' for this quote's contract against the
+    one on file. A quote with no contract (an older feed build) is 'same'."""
+    new = (qt or {}).get("contract") or ""
+    old = meta_get(conn, f"contract_{sym}")
+    if not new or new == old:
+        return "same"
+    if not old:
+        return "first"
+    rn, ro = contract_rank(new), contract_rank(old)
+    if rn is not None and ro is not None and rn < ro:
+        return "older"
+    return "roll"
+
+
+def _roll(conn, sym, new_contract, px, now_utc):
+    """The front contract changed. Close what is open at the old contract's last
+    price, shift the stored bars by the gap so the tape stays continuous, and
+    log it. Returns how many trades closed."""
+    m, n = MARKETS[sym], 0
+    old_contract = meta_get(conn, f"contract_{sym}")
+    last = conn.execute("SELECT ts,px FROM bars WHERE sym=? ORDER BY ts DESC LIMIT 1", (sym,)).fetchone()
+    if last:
+        old_px = float(last["px"])
+        for t in [dict(r) for r in conn.execute("SELECT * FROM trades WHERE sym=? AND status='open'", (sym,))]:
+            pnl = _close(conn, t, old_px, "contract roll", now_utc, m)
+            s = conn.execute("SELECT state FROM strategies WHERE id=?", (t["strat"],)).fetchone()
+            st = json.loads((s and s["state"]) or "{}")
+            st["last_exit"] = now_utc.isoformat()
+            conn.execute("UPDATE strategies SET state=? WHERE id=?", (json.dumps(st), t["strat"]))
+            risk = _risk(t)
+            note(conn, sym, "exit", f"{t['strat']} closed {t['side']} at {old_px:.2f}, the last {old_contract} price, on the "
+                 f"contract roll: {'+' if pnl >= 0 else '-'}${abs(pnl):.2f}" + (f" ({pnl / risk:+.2f}R)" if risk else ""), now_utc)
+            n += 1
+        gap = round(px - old_px, 2)
+        conn.execute("UPDATE bars SET px = px + ? WHERE sym=?", (gap, sym))
+        note(conn, sym, "roll", f"{sym} rolled from {old_contract} to {new_contract}. The new contract trades {gap:+.2f} "
+             f"from the old one's last price; {n} open trade{'s' if n != 1 else ''} closed at {old_px:.2f} and the stored "
+             "bars were shifted by the gap so no signal reads it as a market move.", now_utc)
+    else:
+        note(conn, sym, "roll", f"{sym} rolled from {old_contract} to {new_contract}.", now_utc)
+    meta_set(conn, f"contract_{sym}", new_contract)
+    return n
+
+
 def tick(now_utc=None, quotes_fn=None, news_fn=None):
     """One pass. quotes_fn and news_fn are injectable for tests."""
     out = {"enabled": ENABLED, "entries": 0, "exits": 0, "phase": "", "feed_ok": False}
@@ -975,10 +1052,17 @@ def tick(now_utc=None, quotes_fn=None, news_fn=None):
         for sym in MARKETS:
             qt = q.get(sym) or {}
             why = _why_stale(qt, feed_ok, now_utc)
+            if not why and _contract_check(conn, sym, qt) == "older":
+                why = f"the price is from {qt.get('contract')}, an older contract than {meta_get(conn, f'contract_{sym}')}"
             if why:
                 stale[sym] = why
             else:
                 prices[sym] = float(qt["price"])
+                seen = _contract_check(conn, sym, qt)
+                if seen == "roll":
+                    out["exits"] += _roll(conn, sym, qt["contract"], prices[sym], now_utc)
+                elif seen == "first":
+                    meta_set(conn, f"contract_{sym}", qt["contract"])
         out["stale"] = sorted(stale)
         _pause_notes(conn, stale, now_utc)
         for sym in stale:

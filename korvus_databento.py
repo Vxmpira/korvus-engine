@@ -241,6 +241,10 @@ class DatabentoMD:
         self._quotes = {}
         # instrument_id -> root (filled from SymbolMappingMsg as it streams)
         self._id_to_root = {}
+        # instrument_id -> the contract it is, e.g. 'MESH7'. Each bar's price is
+        # stamped with the contract it came from, so a consumer that holds
+        # positions (the futures lab) can see the quarterly roll.
+        self._id_to_contract = {}
         # root -> prior-session settlement (for the daily % change), best-effort
         self._prev_close = {}
         # root -> the front contract the live feed resolved to, e.g. 'MNQ'->'MNQU6'.
@@ -708,6 +712,8 @@ class DatabentoMD:
                 root = _root_of(si)
                 if iid is not None:
                     self._id_to_root[int(iid)] = root
+                    if so:
+                        self._id_to_contract[int(iid)] = str(so).upper()
                 if so and (root in self._roots or root in self._extra):
                     with self._lock:
                         self._root_to_contract[root] = str(so).upper()
@@ -780,6 +786,8 @@ class DatabentoMD:
                         q["high"] = max(q.get("high", hi), hi)
                     if lo is not None:
                         q["low"] = min(q.get("low", lo) or lo, lo)
+                # the contract this price came from (the lab watches it for the roll)
+                q["contract"] = self._id_to_contract.get(int(iid))
                 # rolling tape for the delayed (free-tier) view
                 tape = self._hist.setdefault(root, [])
                 try:
