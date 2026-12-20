@@ -414,7 +414,7 @@ def test_feed_stamps_each_price_with_its_bar_time():
     c._handle(types.SimpleNamespace(stype_in_symbol="MNQ.c.0", stype_out_symbol="MNQH7", instrument_id=7))
     c._handle(bar(7, 27886.25, live_t))
     q = c.get(["MNQ"])["MNQ"]
-    assert q["price"] == 27886.25 and q["asof"] == live_t, q
+    assert q["price"] == 27886.25 and q["asof"] == live_t and q["contract"] == "MNQH7", q
     c._handle(bar(7, 27503.50, night_t))                                       # a reconnect replays the night
     q = c.get(["MNQ"])["MNQ"]
     assert q["price"] == 27503.50 and q["asof"] == night_t, q
@@ -426,6 +426,57 @@ def test_feed_stamps_each_price_with_its_bar_time():
         assert "MNQ" in r["stale"] and r["exits"] == 0
     finally:
         lab.DB_PATH = keep
+
+
+def test_contract_roll_is_not_a_fill():
+    """Dec 15th, 7:31 PM ET: the feed moved from the December to the March S&P
+    contract, about 66 points higher, and the lab booked the step as four fills.
+    Now the roll closes open trades at the old contract's last price and the
+    stored bars are shifted so no look-back sees the step."""
+    keep = lab.DB_PATH
+    try:
+        t0 = _feed_db()
+        c = lab.db()
+        p = {"target": 2.0, "stop": 1.0, "hold": 120, "session": "all", "protect": 0, "regime": "any", "lookback": 120, "buffer": 0.2}
+        c.execute("""INSERT INTO strategies (id,sym,gen,parent,family,params,status,created_utc,why,state,era)
+                     VALUES ('MES-101','MES',1,NULL,'breakout',?, 'active', ?, 'test', '{}', ?)""", (json.dumps(p), t0.isoformat(), lab.RULES))
+        c.execute("""INSERT INTO trades (strat,sym,side,entry_utc,entry_px,target_px,stop_px,deadline_utc,status,note,init_stop_px,mfe,mae,qty,risk_usd)
+                     VALUES ('MES-101','MES','short',?,6873.5,6840,6905,?, 'open','test',6905,0,0,1,150)""",
+                  (t0.isoformat(), (t0 + dt.timedelta(hours=1)).isoformat()))
+        c.commit(); c.close()
+        def q(k, mes, contract):
+            t = t0 + dt.timedelta(minutes=k)
+            return {"MNQ": {"price": 28000.0, "asof": t.timestamp(), "contract": "MNQZ6"},
+                    "MES": {"price": mes, "asof": t.timestamp(), "contract": contract}, "_meta": {"provider": "databento"}}
+        for k in range(3):
+            r = _quiet(lambda: lab.tick(t0 + dt.timedelta(minutes=k), lambda s: q(k, 6873.0, "MESZ6"), lambda s: []))
+            assert r["exits"] == 0
+        r = _quiet(lambda: lab.tick(t0 + dt.timedelta(minutes=3), lambda s: q(3, 6939.25, "MESH7"), lambda s: []))
+        assert r["exits"] == 1, r
+        c = lab.db()
+        tr = dict(c.execute("SELECT * FROM trades WHERE strat='MES-101'").fetchone())
+        assert tr["status"] == "closed" and tr["reason"] == "contract roll" and tr["exit_px"] == 6873.25, tr   # not stopped at 6939
+        assert dict(c.execute("SELECT status FROM trades WHERE strat='MNQ-101'").fetchone())["status"] == "open"   # MNQ did not roll
+        px = [b["px"] for b in c.execute("SELECT px FROM bars WHERE sym='MES' ORDER BY ts")]
+        assert px == [6939.25] * 4, px                                       # no step left on the tape
+        assert lab.meta_get(c, "contract_MES") == "MESH7" and lab.meta_get(c, "contract_MNQ") == "MNQZ6"
+        log = [x["text"] for x in c.execute("SELECT text FROM log WHERE kind='roll'")]
+        assert len(log) == 1 and "from MESZ6 to MESH7" in log[0] and "+66.25" in log[0] and "1 open trade closed" in log[0], log
+        c.close()
+        r = _quiet(lambda: lab.tick(t0 + dt.timedelta(minutes=4), lambda s: q(4, 6874.0, "MESZ6"), lambda s: []))
+        assert r["stale"] == ["MES"], r                                       # a late bar from the old contract is not a price
+        c = lab.db()
+        assert c.execute("SELECT COUNT(*) n FROM bars WHERE sym='MES'").fetchone()["n"] == 4
+        assert "older contract than MESH7" in c.execute("SELECT text FROM log WHERE kind='feed' AND sym='MES'").fetchone()["text"]
+        c.close()
+    finally:
+        lab.DB_PATH = keep
+
+
+def test_contract_codes_sort_by_expiry():
+    r = lab.contract_rank
+    assert r("MESH7") > r("MESZ6") and r("MNQH27") == r("MNQH7") and r("6EU6") < r("6EZ6")
+    assert r("") is None and r("MES") is None and r("MES.c.0") is None
 
 
 if __name__ == "__main__":
