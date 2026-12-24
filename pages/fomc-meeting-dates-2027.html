@@ -1,0 +1,439 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FOMC Meeting Dates 2027: Decision Days and Times in ET</title>
+<meta name="description" content="The Fed's revised 2027 FOMC calendar: seven decision days, not eight. Dates, 2:00 p.m. ET release times, minutes and blackout windows for MNQ and MES.">
+<link rel="canonical" href="https://korvus.industries/p/fomc-meeting-dates-2027">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+:root{--bg:#07070b;--ink:#e9e7ef;--mute:#9b98a8;--pink:#ff2d8f;--line:rgba(255,255,255,.09);--card:#101018}
+html,body{background:var(--bg);color:var(--ink);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;line-height:1.6;min-height:100%}
+body{position:relative;overflow-x:hidden}
+body::before{content:"";position:fixed;inset:0;z-index:-2;background:radial-gradient(900px 500px at 12% -5%,rgba(255,45,143,.16),transparent 60%),radial-gradient(800px 480px at 95% 10%,rgba(120,80,255,.14),transparent 60%),radial-gradient(700px 500px at 50% 110%,rgba(0,190,220,.10),transparent 60%)}
+body::after{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;background-image:linear-gradient(rgba(255,255,255,.015) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.015) 1px,transparent 1px);background-size:56px 56px;-webkit-mask-image:radial-gradient(ellipse at center,#000 40%,transparent 90%);mask-image:radial-gradient(ellipse at center,#000 40%,transparent 90%)}
+.vignette{position:fixed;inset:0;z-index:-1;pointer-events:none;background:radial-gradient(ellipse at center,transparent 55%,rgba(0,0,0,.65) 100%)}
+.wrap{max-width:1060px;margin:0 auto;padding:0 20px}
+header{display:flex;align-items:center;gap:12px;padding:22px 0;border-bottom:1px solid var(--line)}
+.brand{display:flex;align-items:center;gap:12px;color:var(--ink);text-decoration:none;font-weight:700;letter-spacing:.04em}
+.brand span{font-size:clamp(15px,2.4vw,18px)}
+.brand small{display:block;font-weight:400;color:var(--mute);font-size:12px;letter-spacing:.02em}
+nav{margin-left:auto;display:flex;gap:16px;flex-wrap:wrap}
+nav a{color:var(--mute);text-decoration:none;font-size:14px}
+nav a:hover{color:var(--ink)}
+.hero{padding:56px 0 28px}
+.eyebrow{color:var(--pink);font-size:13px;letter-spacing:.14em;text-transform:uppercase;font-weight:600}
+h1{font-size:clamp(28px,5.2vw,46px);line-height:1.12;margin:12px 0 16px;letter-spacing:-.01em}
+h2{font-size:clamp(21px,3.2vw,29px);margin:44px 0 12px;line-height:1.2}
+h3{font-size:clamp(17px,2.4vw,20px);margin:24px 0 8px}
+.lede{font-size:clamp(16px,2vw,18px);color:var(--mute);max-width:70ch}
+.prose{max-width:72ch}
+.prose p{margin:0 0 16px;color:#d6d3df}
+.prose ul,.prose ol{margin:0 0 16px 22px;color:#d6d3df}
+.prose li{margin-bottom:6px}
+.chips{display:flex;flex-wrap:wrap;gap:10px;margin:20px 0 8px}
+.chip{border:1px solid var(--line);background:var(--card);border-radius:999px;padding:6px 14px;font-size:13px;color:var(--mute)}
+.chip b{color:var(--ink);font-weight:600}
+.formula{background:var(--card);border:1px solid var(--line);border-left:3px solid var(--pink);border-radius:10px;padding:18px 20px;margin:20px 0;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:clamp(14px,2vw,16px);color:var(--ink);overflow-x:auto}
+.formula small{display:block;color:var(--mute);font-family:system-ui,sans-serif;margin-top:8px;font-size:13px}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:clamp(16px,3vw,26px);margin:24px 0}
+.tag{display:inline-block;font-size:12px;color:var(--pink);border:1px solid rgba(255,45,143,.45);border-radius:6px;padding:2px 8px;letter-spacing:.06em;text-transform:uppercase;margin-bottom:12px}
+.table-wrap{width:100%;overflow-x:auto;border-radius:10px;border:1px solid var(--line)}
+table{width:100%;border-collapse:collapse;font-size:clamp(13px,1.8vw,15px);min-width:520px}
+th,td{padding:12px 14px;text-align:left;border-bottom:1px solid var(--line)}
+th{background:rgba(255,255,255,.03);color:var(--mute);font-weight:600;font-size:13px;letter-spacing:.03em}
+td.num{font-variant-numeric:tabular-nums;color:var(--ink)}
+tr:last-child td{border-bottom:0}
+.caption{font-size:13px;color:var(--mute);margin-top:10px}
+.grid{display:grid;grid-template-columns:repeat(2,1fr);gap:16px;margin:20px 0}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:18px}
+.card h3{margin-top:0}
+.card p{color:var(--mute);font-size:15px}
+.bar-viz{display:flex;align-items:flex-end;gap:10px;height:120px;margin:14px 0 6px}
+.bar-viz div{flex:1;background:linear-gradient(180deg,var(--pink),rgba(255,45,143,.2));border-radius:6px 6px 0 0}
+.related{margin:48px 0 0;padding:24px;border:1px solid var(--line);border-radius:14px;background:var(--card)}
+.related ul{list-style:none;display:grid;grid-template-columns:repeat(2,1fr);gap:10px 16px}
+.related a{color:var(--ink);text-decoration:none;border-bottom:1px dashed rgba(255,45,143,.5)}
+.related a:hover{color:var(--pink)}
+.cta{margin:40px 0 20px;padding:28px;border-radius:16px;border:1px solid rgba(255,45,143,.35);background:linear-gradient(135deg,rgba(255,45,143,.12),rgba(120,80,255,.08))}
+.cta p{color:#d6d3df;max-width:66ch}
+.btn{display:inline-block;margin-top:8px;background:var(--pink);color:#0a0a10;font-weight:700;text-decoration:none;padding:12px 22px;border-radius:10px}
+.disclaimer{font-size:13px;color:var(--mute);margin:24px 0 8px;max-width:72ch}
+footer{border-top:1px solid var(--line);margin-top:40px;padding:24px 0 36px;color:var(--mute);font-size:13px}
+footer a{color:var(--mute)}
+@media (max-width:700px){
+  .grid,.related ul{grid-template-columns:1fr}
+  nav{margin-left:0;width:100%}
+  header{flex-wrap:wrap}
+  .hero{padding-top:36px}
+}
+
+/* atmosphere: glows, grid, vignette; owner law, pure css, nothing animated */
+body{position:relative;z-index:0}
+body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;background:
+ radial-gradient(60% 45% at 50% -10%, rgba(232,199,127,.08), transparent 70%),
+ radial-gradient(45% 40% at 88% 88%, rgba(255,45,149,.06), transparent 70%),
+ repeating-linear-gradient(0deg, rgba(255,255,255,.015) 0 1px, transparent 1px 56px),
+ repeating-linear-gradient(90deg, rgba(255,255,255,.015) 0 1px, transparent 1px 56px),
+ radial-gradient(130% 95% at 50% 35%, transparent 55%, rgba(0,0,0,.55) 100%)}
+
+/* tables never bleed the viewport: they scroll inside their own rail */
+.tablewrap{overflow-x:auto;-webkit-overflow-scrolling:touch;margin:1.1rem 0;max-width:100%}
+.tablewrap table{width:100%;min-width:540px;border-collapse:collapse}
+</style>
+</head>
+<body>
+<div class="vignette" aria-hidden="true"></div>
+<div class="wrap">
+<header>
+  <a class="brand" href="/">
+    <svg width="36" height="33" viewBox="0 0 36 33" fill="none" stroke="#ff2d8f" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">
+      <path d="M5 26 L3 10 L12 17 L18 6 L24 17 L33 10 L31 26 Z"/>
+      <line x1="6" y1="30" x2="30" y2="30"/>
+      <circle cx="18" cy="4" r="1.6" fill="#ff2d8f"/>
+    </svg>
+    <span>KORVUS<small>Market intelligence, 24/7</small></span>
+  </a>
+  <nav aria-label="Primary">
+    <a href="/">Home</a>
+    <a href="/lodestone">LodeStone</a>
+    <a href="/login">Log in</a>
+    <a href="/signup">Free account</a>
+  </nav>
+</header>
+
+<section class="hero">
+  <div class="eyebrow">Calendar guide</div>
+  <h1>FOMC Meeting Dates 2027: Seven Decision Days, and What Time Each One Hits</h1>
+  <p class="lede">If your 2027 calendar still shows eight Fed decisions, or one on December 8th, it is out of date. On Nov 12th, 2026 the Federal Reserve revised the schedule: seven meetings end with a decision, the October meeting has none, and the last decision of the year moves up to November 17th. This guide lists every date from the Fed's own calendar, puts decision day on an Eastern clock, and adds the two things a date list leaves out for an MNQ or MES trader: when the minutes land and when the quiet period around each meeting starts and stops.</p>
+  <div class="chips">
+    <span class="chip"><b>Level:</b> Beginner</span>
+    <span class="chip"><b>Read time:</b> about 7 minutes</span>
+    <span class="chip"><b>Covers:</b> MNQ, MES</span>
+    <span class="chip"><b>Decision days in 2027:</b> 7</span>
+    <span class="chip"><b>Calendar read:</b> Dec 21st, 2026</span>
+  </div>
+</section>
+
+<article class="prose">
+
+<h2>The short answer</h2>
+<p>The Federal Open Market Committee, the FOMC, is the Federal Reserve's policy committee. Its 2027 calendar has eight two day meetings, always a Tuesday and a Wednesday. Seven of them end with a policy decision on the Wednesday. The eighth, on Oct 26th and 27th, is labelled a Monetary Policy Strategy Meeting, and the Fed's Nov 12th announcement says no decision is announced at it.</p>
+<ul>
+  <li><strong>Decision days:</strong> Jan 27th, Mar 17th, Apr 28th, Jun 9th, Jul 28th, Sep 15th and Nov 17th.</li>
+  <li><strong>Statement time:</strong> 2:00 p.m. Eastern on the second day of the meeting. That is 1:00 p.m. Central.</li>
+  <li><strong>News conference:</strong> the Chair's news conference starts at 2:30 p.m. Eastern the same day.</li>
+  <li><strong>Projections:</strong> four of the seven, March, June, September and November, also carry the Summary of Economic Projections.</li>
+  <li><strong>Minutes:</strong> released three weeks after each decision.</li>
+</ul>
+<p>The Fed marks every 2027 date as tentative until the Committee confirms it at the meeting before. This page is education only. It explains a published schedule. It does not tell you what to trade or when, and it does not predict what the Committee will do.</p>
+
+<div class="panel">
+  <span class="tag">Reference</span>
+  <h3 style="margin-top:4px">The 2027 decision days on one line</h3>
+  <div class="tablewrap"><svg viewBox="0 0 900 320" width="100%" role="img" aria-label="Timeline of 2027 showing the seven days the Federal Open Market Committee announces a decision: January 27, March 17, April 28, June 9, July 28, September 15 and November 17. March, June, September and November also carry economic projections. The October 26 to 27 meeting is a strategy meeting with no decision, and the December 7 to 8 meeting on the old schedule was removed. Nine weeks separate the September and November decisions." style="display:block;margin-top:10px;min-width:640px">
+    <text x="10" y="24" fill="#ff2d8f" font-size="13" letter-spacing="1.5" font-family="system-ui,sans-serif">2027: SEVEN DECISION DAYS</text>
+    <line x1="60" y1="150" x2="860" y2="150" stroke="rgba(255,255,255,.25)" stroke-width="2"/>
+    <line x1="60" y1="144" x2="60" y2="156" stroke="rgba(255,255,255,.25)"/>
+    <text x="94" y="176" text-anchor="middle" fill="#9b98a8" font-size="13" font-family="system-ui,sans-serif">Jan</text>
+    <line x1="128" y1="144" x2="128" y2="156" stroke="rgba(255,255,255,.25)"/>
+    <text x="159" y="176" text-anchor="middle" fill="#9b98a8" font-size="13" font-family="system-ui,sans-serif">Feb</text>
+    <line x1="190" y1="144" x2="190" y2="156" stroke="rgba(255,255,255,.25)"/>
+    <text x="224" y="176" text-anchor="middle" fill="#9b98a8" font-size="13" font-family="system-ui,sans-serif">Mar</text>
+    <line x1="258" y1="144" x2="258" y2="156" stroke="rgba(255,255,255,.25)"/>
+    <text x="291" y="176" text-anchor="middle" fill="#9b98a8" font-size="13" font-family="system-ui,sans-serif">Apr</text>
+    <line x1="324" y1="144" x2="324" y2="156" stroke="rgba(255,255,255,.25)"/>
+    <text x="358" y="176" text-anchor="middle" fill="#9b98a8" font-size="13" font-family="system-ui,sans-serif">May</text>
+    <line x1="392" y1="144" x2="392" y2="156" stroke="rgba(255,255,255,.25)"/>
+    <text x="425" y="176" text-anchor="middle" fill="#9b98a8" font-size="13" font-family="system-ui,sans-serif">Jun</text>
+    <line x1="458" y1="144" x2="458" y2="156" stroke="rgba(255,255,255,.25)"/>
+    <text x="492" y="176" text-anchor="middle" fill="#9b98a8" font-size="13" font-family="system-ui,sans-serif">Jul</text>
+    <line x1="526" y1="144" x2="526" y2="156" stroke="rgba(255,255,255,.25)"/>
+    <text x="560" y="176" text-anchor="middle" fill="#9b98a8" font-size="13" font-family="system-ui,sans-serif">Aug</text>
+    <line x1="594" y1="144" x2="594" y2="156" stroke="rgba(255,255,255,.25)"/>
+    <text x="627" y="176" text-anchor="middle" fill="#9b98a8" font-size="13" font-family="system-ui,sans-serif">Sep</text>
+    <line x1="660" y1="144" x2="660" y2="156" stroke="rgba(255,255,255,.25)"/>
+    <text x="694" y="176" text-anchor="middle" fill="#9b98a8" font-size="13" font-family="system-ui,sans-serif">Oct</text>
+    <line x1="728" y1="144" x2="728" y2="156" stroke="rgba(255,255,255,.25)"/>
+    <text x="761" y="176" text-anchor="middle" fill="#9b98a8" font-size="13" font-family="system-ui,sans-serif">Nov</text>
+    <line x1="794" y1="144" x2="794" y2="156" stroke="rgba(255,255,255,.25)"/>
+    <text x="827" y="176" text-anchor="middle" fill="#9b98a8" font-size="13" font-family="system-ui,sans-serif">Dec</text>
+    <line x1="860" y1="144" x2="860" y2="156" stroke="rgba(255,255,255,.25)"/>
+    <line x1="117" y1="98" x2="117" y2="150" stroke="#ff2d8f" stroke-width="2"/>
+    <circle cx="117" cy="150" r="7" fill="#07070b" stroke="#ff2d8f" stroke-width="2.5"/>
+    <text x="117" y="90" text-anchor="middle" fill="#e9e7ef" font-size="14" font-weight="700" font-family="system-ui,sans-serif">Jan 27</text>
+    <line x1="225" y1="98" x2="225" y2="150" stroke="#ff2d8f" stroke-width="2"/>
+    <circle cx="225" cy="150" r="8" fill="#ff2d8f"/>
+    <text x="225" y="90" text-anchor="middle" fill="#e9e7ef" font-size="14" font-weight="700" font-family="system-ui,sans-serif">Mar 17</text>
+    <line x1="317" y1="98" x2="317" y2="150" stroke="#ff2d8f" stroke-width="2"/>
+    <circle cx="317" cy="150" r="7" fill="#07070b" stroke="#ff2d8f" stroke-width="2.5"/>
+    <text x="317" y="90" text-anchor="middle" fill="#e9e7ef" font-size="14" font-weight="700" font-family="system-ui,sans-serif">Apr 28</text>
+    <line x1="409" y1="98" x2="409" y2="150" stroke="#ff2d8f" stroke-width="2"/>
+    <circle cx="409" cy="150" r="8" fill="#ff2d8f"/>
+    <text x="409" y="90" text-anchor="middle" fill="#e9e7ef" font-size="14" font-weight="700" font-family="system-ui,sans-serif">Jun 9</text>
+    <line x1="517" y1="98" x2="517" y2="150" stroke="#ff2d8f" stroke-width="2"/>
+    <circle cx="517" cy="150" r="7" fill="#07070b" stroke="#ff2d8f" stroke-width="2.5"/>
+    <text x="517" y="90" text-anchor="middle" fill="#e9e7ef" font-size="14" font-weight="700" font-family="system-ui,sans-serif">Jul 28</text>
+    <line x1="625" y1="98" x2="625" y2="150" stroke="#ff2d8f" stroke-width="2"/>
+    <circle cx="625" cy="150" r="8" fill="#ff2d8f"/>
+    <text x="625" y="90" text-anchor="middle" fill="#e9e7ef" font-size="14" font-weight="700" font-family="system-ui,sans-serif">Sep 15</text>
+    <line x1="763" y1="98" x2="763" y2="150" stroke="#ff2d8f" stroke-width="2"/>
+    <circle cx="763" cy="150" r="8" fill="#ff2d8f"/>
+    <text x="763" y="90" text-anchor="middle" fill="#e9e7ef" font-size="14" font-weight="700" font-family="system-ui,sans-serif">Nov 17</text>
+    <line x1="717" y1="150" x2="717" y2="212" stroke="rgba(255,255,255,.45)" stroke-dasharray="4 4"/>
+    <rect x="710" y="143" width="14" height="14" fill="#07070b" stroke="rgba(255,255,255,.6)" stroke-width="2" stroke-dasharray="3 3"/>
+    <text x="717" y="230" text-anchor="end" fill="#e9e7ef" font-size="14" font-weight="700" font-family="system-ui,sans-serif">Oct 26 to 27</text>
+    <text x="717" y="248" text-anchor="end" fill="#9b98a8" font-size="13" font-family="system-ui,sans-serif">Strategy meeting, no decision</text>
+    <line x1="809" y1="158" x2="809" y2="188" stroke="rgba(255,255,255,.25)" stroke-dasharray="2 5"/>
+    <line x1="803" y1="144" x2="815" y2="156" stroke="#9b98a8" stroke-width="2"/><line x1="803" y1="156" x2="815" y2="144" stroke="#9b98a8" stroke-width="2"/>
+    <text x="880" y="204" text-anchor="end" fill="#9b98a8" font-size="13" font-family="system-ui,sans-serif">Dec 7 to 8, removed</text>
+    <path d="M625 58 L625 50 L763 50 L763 58" fill="none" stroke="rgba(255,255,255,.35)"/>
+    <text x="694" y="42" text-anchor="middle" fill="#9b98a8" font-size="13" font-family="system-ui,sans-serif">9 weeks, no decision</text>
+    <circle cx="68" cy="292" r="8" fill="#ff2d8f"/><text x="84" y="297" fill="#9b98a8" font-size="13" font-family="system-ui,sans-serif">Decision with projections</text>
+    <circle cx="290" cy="292" r="7" fill="#07070b" stroke="#ff2d8f" stroke-width="2.5"/><text x="306" y="297" fill="#9b98a8" font-size="13" font-family="system-ui,sans-serif">Decision, no projections</text>
+    <rect x="503" y="285" width="14" height="14" fill="#07070b" stroke="rgba(255,255,255,.6)" stroke-width="2" stroke-dasharray="3 3"/><text x="528" y="297" fill="#9b98a8" font-size="13" font-family="system-ui,sans-serif">Meeting with no decision</text>
+  </svg></div>
+  <p class="caption">Dates and the strategy meeting label are from the Federal Reserve's meeting calendar, last updated Dec 9th, 2026, and its Nov 12th, 2026 announcement. The Dec 7th to 8th meeting is on the Fed's original Sep 5th, 2025 schedule and not on the revised one. The 9 week gap is counted from Sep 15th to Nov 17th. Marks are placed by day of the year.</p>
+</div>
+
+<h2>The full 2027 calendar</h2>
+<p>The first three columns are the Fed's. The last two are worked out from two published rules, shown under the table, so you can check them yourself.</p>
+
+<div class="panel">
+  <span class="tag">Reference</span>
+  <h3 style="margin-top:4px">FOMC meetings in 2027, with blackout windows and minutes dates</h3>
+  <div class="table-wrap">
+  <div class="tablewrap"><table>
+    <thead>
+      <tr>
+        <th>Meeting</th>
+        <th>Decision, 2:00 p.m. ET</th>
+        <th>Projections</th>
+        <th>Blackout window</th>
+        <th>Minutes, by the three week rule</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td>Jan 26 to 27</td>
+        <td>Wed, Jan 27th</td>
+        <td>No</td>
+        <td>Jan 16th to Jan 28th</td>
+        <td>Feb 17th</td>
+      </tr>
+      <tr>
+        <td>Mar 16 to 17</td>
+        <td>Wed, Mar 17th</td>
+        <td>Yes</td>
+        <td>Mar 6th to Mar 18th</td>
+        <td>Apr 7th</td>
+      </tr>
+      <tr>
+        <td>Apr 27 to 28</td>
+        <td>Wed, Apr 28th</td>
+        <td>No</td>
+        <td>Apr 17th to Apr 29th</td>
+        <td>May 19th</td>
+      </tr>
+      <tr>
+        <td>Jun 8 to 9</td>
+        <td>Wed, Jun 9th</td>
+        <td>Yes</td>
+        <td>May 29th to Jun 10th</td>
+        <td>Jun 30th</td>
+      </tr>
+      <tr>
+        <td>Jul 27 to 28</td>
+        <td>Wed, Jul 28th</td>
+        <td>No</td>
+        <td>Jul 17th to Jul 29th</td>
+        <td>Aug 18th</td>
+      </tr>
+      <tr>
+        <td>Sep 14 to 15</td>
+        <td>Wed, Sep 15th</td>
+        <td>Yes</td>
+        <td>Sep 4th to Sep 16th</td>
+        <td>Oct 6th</td>
+      </tr>
+      <tr>
+        <td>Oct 26 to 27</td>
+        <td>None. Strategy meeting</td>
+        <td>No</td>
+        <td>Not stated in the sources read</td>
+        <td>Not stated</td>
+      </tr>
+      <tr>
+        <td>Nov 16 to 17</td>
+        <td>Wed, Nov 17th</td>
+        <td>Yes</td>
+        <td>Nov 6th to Nov 18th</td>
+        <td>Dec 8th</td>
+      </tr>
+    </tbody>
+  </table></div>
+  </div>
+  <p class="caption">Meeting dates, the projections marks and the October label: Federal Reserve meeting calendar, read Dec 21st, 2026. Blackout windows are computed from the rule printed on the Fed's blackout calendar: the period begins at 12:00 a.m. Eastern on the second Saturday before a meeting and ends at 11:59 p.m. Eastern on the day after it. Minutes dates are each decision day plus 21 days, from the calendar's statement that minutes are released three weeks after the policy decision. The Fed posts the exact minutes dates itself as the year goes on, and its pages are the authority. The next meeting after these is Jan 25th to 26th, 2028.</p>
+</div>
+
+<div class="formula">minutes date = decision day + 21 days
+  <small>Check against 2026: the Oct 28th decision, minutes released Nov 18th, as listed on the Fed's calendar.</small>
+</div>
+
+<h2>What changed on Nov 12th, 2026</h2>
+<p>The Fed first published a tentative 2027 schedule on Sep 5th, 2025. It listed eight ordinary meetings, the last on Dec 7th and 8th. The revised schedule keeps the first six and changes the end of the year.</p>
+<div class="grid">
+  <div class="card">
+    <h3>Seven decisions, not eight</h3>
+    <p>The revised announcement says the Committee will announce its policy decision on the second day of each meeting except the one on Oct 26th and 27th.</p>
+  </div>
+  <div class="card">
+    <h3>October is a strategy meeting</h3>
+    <p>The Fed's calendar labels Oct 26th and 27th a Monetary Policy Strategy Meeting. The announcement says it is dedicated to discussing broad monetary policy strategy issues.</p>
+  </div>
+  <div class="card">
+    <h3>November replaces December</h3>
+    <p>The Dec 7th to 8th meeting is gone. The final meeting of 2027 is Nov 16th and 17th, and it is one of the four meetings marked for projections.</p>
+  </div>
+  <div class="card">
+    <h3>Two long gaps</h3>
+    <p>Sep 15th to Nov 17th is 9 weeks between decisions. Nov 17th to the next one, Jan 26th, 2028, is 10 weeks. The other gaps in the year are 6 or 7 weeks.</p>
+  </div>
+</div>
+<p>One detail falls out of the arithmetic. Three weeks after the Nov 17th decision is Dec 8th, the same Wednesday the old schedule had a decision on. If the three week rule holds, that afternoon now brings minutes, not a rate announcement.</p>
+
+<h2>Decision day on an Eastern clock</h2>
+<p>The Fed's schedule announcement gives the two fixed times: a policy statement at 2 p.m. Eastern on the second day of each scheduled meeting, and the Chair's news conference at 2:30 p.m. Eastern the same day. The most recent example is the Dec 9th, 2026 statement, stamped for release at 2:00 p.m. EST. The implementation note and the projections materials for that meeting carry the same 2:00 p.m. release time.</p>
+
+<div class="panel">
+  <span class="tag">Illustration</span>
+  <h3 style="margin-top:4px">Two releases, thirty minutes apart</h3>
+  <div class="tablewrap"><svg viewBox="0 0 900 270" width="100%" role="img" aria-label="Timeline of an FOMC decision day in Eastern time. At 2:00 p.m. the written statement is released, together with the implementation note and, at four meetings a year, the projections materials. At 2:30 p.m. the Chair's news conference begins. Its start time is fixed and its end time is not." style="display:block;margin-top:10px;min-width:640px">
+    <text x="10" y="24" fill="#ff2d8f" font-size="13" letter-spacing="1.5" font-family="system-ui,sans-serif">DECISION DAY, EASTERN TIME</text>
+    <line x1="110" y1="60" x2="830" y2="60" stroke="rgba(255,255,255,.18)"/>
+    <line x1="110" y1="52" x2="110" y2="250" stroke="rgba(255,255,255,.10)" stroke-dasharray="4 5"/>
+    <text x="110" y="46" text-anchor="middle" fill="#9b98a8" font-size="14" font-family="system-ui,sans-serif">1:00 p.m.</text>
+    <line x1="350" y1="52" x2="350" y2="250" stroke="rgba(255,255,255,.18)"/>
+    <text x="350" y="46" text-anchor="middle" fill="#e9e7ef" font-size="14" font-weight="700" font-family="system-ui,sans-serif">2:00 p.m.</text>
+    <line x1="470" y1="52" x2="470" y2="250" stroke="rgba(255,255,255,.18)"/>
+    <text x="470" y="46" text-anchor="middle" fill="#e9e7ef" font-size="14" font-weight="700" font-family="system-ui,sans-serif">2:30 p.m.</text>
+    <line x1="590" y1="52" x2="590" y2="250" stroke="rgba(255,255,255,.10)" stroke-dasharray="4 5"/>
+    <text x="590" y="46" text-anchor="middle" fill="#9b98a8" font-size="14" font-family="system-ui,sans-serif">3:00 p.m.</text>
+    <line x1="830" y1="52" x2="830" y2="250" stroke="rgba(255,255,255,.10)" stroke-dasharray="4 5"/>
+    <text x="830" y="46" text-anchor="middle" fill="#9b98a8" font-size="14" font-family="system-ui,sans-serif">4:00 p.m.</text>
+    <text x="98" y="112" text-anchor="end" fill="#9b98a8" font-size="15" font-family="system-ui,sans-serif">On paper</text>
+    <rect x="350" y="94" width="120" height="26" rx="4" fill="#ff2d8f"/>
+    <text x="480" y="112" fill="#e9e7ef" font-size="14" font-family="system-ui,sans-serif">Statement, implementation note, projections</text>
+    <text x="98" y="182" text-anchor="end" fill="#9b98a8" font-size="15" font-family="system-ui,sans-serif">Spoken</text>
+    <rect x="470" y="164" width="360" height="26" rx="4" fill="rgba(255,255,255,.04)" stroke="rgba(255,255,255,.35)" stroke-dasharray="5 4"/>
+    <text x="650" y="182" text-anchor="middle" fill="#e9e7ef" font-size="14" font-family="system-ui,sans-serif">Chair news conference, open ended</text>
+    <text x="350" y="232" text-anchor="middle" fill="#e9e7ef" font-size="14" font-weight="700" font-family="system-ui,sans-serif">The decision, in writing</text>
+    <text x="350" y="250" text-anchor="middle" fill="#9b98a8" font-size="13" font-family="system-ui,sans-serif">1:00 p.m. Central</text>
+    <text x="478" y="232" fill="#e9e7ef" font-size="14" font-weight="700" font-family="system-ui,sans-serif">The explanation, live</text>
+    <text x="478" y="250" fill="#9b98a8" font-size="13" font-family="system-ui,sans-serif">1:30 p.m. Central</text>
+  </svg></div>
+  <p class="caption">The 2:00 p.m. and 2:30 p.m. Eastern times are from the Federal Reserve's schedule announcement of Sep 5th, 2025 and the release stamp on its Dec 9th, 2026 statement. Central times are one hour earlier. The projections materials are released at four meetings a year. The length of the news conference is drawn open ended because no source read for this guide gives one. The Fed's 2027 calendar does not yet list news conferences, so the 2:30 p.m. slot for 2027 rests on the standing practice, not on a 2027 listing.</p>
+</div>
+
+<p>Read it as two separate events. At 2:00 p.m. the market gets a document. At 2:30 p.m. it gets a person answering questions. CME's economic calendar describes the split this way: the policy statement and projections can move markets, and the news conference adds context on why the decision was made and the Committee's views on growth, inflation, unemployment and the expected path of the federal funds rate.</p>
+<p>For a futures trader this means the event is not over at 2:01. Our <a href="/p/economic-calendar-futures">economic calendar guide</a> makes the same point about every FOMC day: some moves happen during the news conference, not at the statement itself.</p>
+
+<h2>What lands, and when</h2>
+<div class="grid">
+  <div class="card">
+    <h3>The statement</h3>
+    <p>2:00 p.m. Eastern on the second day. Released with an implementation note. The Fed's own explainer says a statement is issued after each meeting even when policy does not change.</p>
+  </div>
+  <div class="card">
+    <h3>The projections</h3>
+    <p>The Summary of Economic Projections comes with four meetings in 2027: March, June, September and November, unless the Committee decides otherwise. In December 2026 the projections materials came out at 2:00 p.m., with the statement.</p>
+  </div>
+  <div class="card">
+    <h3>The news conference</h3>
+    <p>2:30 p.m. Eastern. CME's calendar notes that it began in 2011 as a briefing four times a year and now follows each of the eight meetings. All eight meetings in 2026 list one on the Fed's calendar.</p>
+  </div>
+  <div class="card">
+    <h3>The minutes</h3>
+    <p>Three weeks after the decision. The Fed describes them as detailed minutes of the meeting. They are a second, quieter Fed date that many date lists leave off, which is why they are in the table above.</p>
+  </div>
+</div>
+
+<h2>The blackout window</h2>
+<p>The Fed publishes a document called the FOMC Trading and External Communications Blackout Calendar. It rests on the Committee's policies on external communications by Committee participants and by Federal Reserve staff. The timing rule on it is exact: the blackout begins at 12:00 a.m. Eastern on the second Saturday before a meeting and ends at 11:59 p.m. Eastern on the day after the meeting. For a Tuesday and Wednesday meeting that is the Saturday ten days before, through the Thursday after.</p>
+<p>That gives each decision a 13 day window, and the table above lists all seven. The practical use is simple. It tells you which stretches of the calendar fall under the Fed's communications blackout and which do not. Whether the October strategy meeting carries a blackout is not stated in the sources read for this guide, so that row is left open.</p>
+
+<h2>Where this meets an MNQ or MES account</h2>
+<p>Nothing on the Fed's calendar tells you which way price goes at 2:00 p.m., and neither does this page. What the calendar does give you is certainty about time, and three places that certainty is useful:</p>
+<ul>
+  <li><strong>Prop firm rules.</strong> Many futures prop firms write specific rules for scheduled releases. On the firm lists read for our news rules guide, every one includes the FOMC decision, and some add the news conference or the minutes. The windows, and how micros are treated, are in the <a href="/p/prop-firm-news-trading-rules">news trading rules guide</a>. Your firm's own page is the authority.</li>
+  <li><strong>Daily limits.</strong> A fast afternoon covers distance quickly. If your account has a daily loss limit or a trailing floor, know both numbers in points before the statement, not after. See the <a href="/p/prop-firm-daily-loss-limit">daily loss limit guide</a> and the <a href="/p/trailing-drawdown-explained">trailing drawdown guide</a>.</li>
+  <li><strong>Your own clock.</strong> 2:00 p.m. Eastern is 1:00 p.m. Central, 12:00 p.m. Mountain and 11:00 a.m. Pacific. Set it once for all seven dates.</li>
+</ul>
+
+<h2>Six things traders get wrong</h2>
+<div class="grid">
+  <div class="card">
+    <h3>"There are eight decisions a year"</h3>
+    <p>Eight meetings, yes. In 2027 only seven end with a decision. The Fed's announcement excludes Oct 26th and 27th.</p>
+  </div>
+  <div class="card">
+    <h3>"The last one is in December"</h3>
+    <p>It was, on the schedule published Sep 5th, 2025. The revised schedule ends the year on Nov 17th.</p>
+  </div>
+  <div class="card">
+    <h3>"The decision comes on the first day"</h3>
+    <p>The meeting runs two days. The statement is released on the second day, the Wednesday on every 2027 date.</p>
+  </div>
+  <div class="card">
+    <h3>"It is over at 2:00"</h3>
+    <p>The news conference starts at 2:30 p.m. Eastern, and the minutes follow three weeks later.</p>
+  </div>
+  <div class="card">
+    <h3>"The dates are final"</h3>
+    <p>The Fed marks each 2027 date as tentative until it is confirmed at the meeting before. This schedule has already been revised once.</p>
+  </div>
+  <div class="card">
+    <h3>"Every decision comes with projections"</h3>
+    <p>Four of seven do: March, June, September and November. January, April and July do not.</p>
+  </div>
+</div>
+
+<h2>A routine for each FOMC week</h2>
+<ol>
+  <li><strong>Confirm the date on the Fed's own calendar.</strong> Third party lists can lag a revision.</li>
+  <li><strong>Convert 2:00 p.m. and 2:30 p.m. Eastern to your clock,</strong> and note whether this meeting carries projections.</li>
+  <li><strong>Read your firm's rule for the release</strong> if you trade a prop account, for your exact account type.</li>
+  <li><strong>Know your account's limits in points</strong> for the size you trade. The <a href="/p/futures-tick-value-explained">tick value guide</a> has the arithmetic.</li>
+  <li><strong>Put the minutes date in the calendar too,</strong> three weeks out.</li>
+</ol>
+<p>The FOMC is one line on a longer schedule. CPI, PPI and the jobs report are covered in the <a href="/p/economic-calendar-futures">economic calendar guide</a>, and the wider list of causes in <a href="/p/what-moves-es-futures">what moves ES futures</a>.</p>
+
+</article>
+
+<section class="related" aria-labelledby="related-title">
+  <h2 id="related-title" style="margin-top:0">Related guides</h2>
+  <ul>
+    <li><a href="/p/economic-calendar-futures">The economic calendar for futures traders</a></li>
+    <li><a href="/p/prop-firm-news-trading-rules">News trading rules in a prop evaluation</a></li>
+    <li><a href="/p/what-moves-es-futures">What moves ES futures</a></li>
+    <li><a href="/p/es-trading-hours-explained">ES trading hours and sessions</a></li>
+    <li><a href="/p/prop-firm-daily-loss-limit">The prop firm daily loss limit</a></li>
+    <li><a href="/p/trailing-drawdown-explained">Trailing drawdown explained</a></li>
+  </ul>
+</section>
+
+<section class="cta" aria-labelledby="cta-title">
+  <h2 id="cta-title" style="margin-top:0">Seven afternoons are on the calendar. The rest of the year is not</h2>
+  <p>A date list tells you when the Fed speaks on schedule. It does not cover the 9 and 10 week stretches between decisions, or the headlines that sit on no calendar at all. Korvus runs a 24/7 market intelligence terminal for index futures traders, and a free Observer account includes the scored news feed, with impact and direction on each item, so you can see what the market is reacting to on the days between the dates. No cost and no card. Judge the output yourself.</p>
+  <a class="btn" href="/signup">Create a free Observer account</a>
+</section>
+
+<p class="disclaimer">Education only. Nothing on this page is trading advice, a recommendation to buy or sell any instrument or to trade any size, a forecast of any Federal Reserve decision, or a promise of any profit or result. Futures trading involves substantial risk of loss and is not suitable for everyone. Meeting dates are set by the Federal Reserve, are tentative until confirmed and can change; confirm the current schedule on the Federal Reserve's own calendar before relying on anything here. Korvus is not affiliated with the Federal Reserve or CME Group.</p>
+
+<footer>
+  <p>&copy; BlackCrownVxJ LLC. <a href="/legal">Legal</a> &middot; <a href="/">korvus.industries</a></p>
+</footer>
+</div>
+</body>
+</html>
