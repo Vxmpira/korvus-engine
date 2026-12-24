@@ -81,9 +81,42 @@ def test_champion_record_counts_only_after_the_crown():
     assert len(proof.public_record(trade_limit=2)["markets"][-1]["trades"]) <= 2
 
 
+def test_each_market_says_when_the_lab_last_had_a_price():
+    """The lab runs every minute with or without a price, so asof_utc cannot
+    show a stalled feed. The newest stored bar can, and so can the last minute
+    the price moved, for a feed that stops but keeps handing over its last price."""
+    r = proof.public_record()
+    assert all(m["last_price_utc"] is None and m["last_change_utc"] is None for m in r["markets"])   # no bar on file: says so, never a guess
+    c = lab.db()
+    old = NOW - dt.timedelta(hours=20, seconds=12)
+    lab.save_bar(c, "MES", old - dt.timedelta(minutes=1), 7299.0)
+    lab.save_bar(c, "MES", old, 7300.0)                                        # MES: nothing stored for 20 hours
+    lab.save_bar(c, "MNQ", old - dt.timedelta(minutes=1), 27000.0)
+    lab.save_bar(c, "MNQ", old, 27010.0)                                       # MNQ: the price last moved 20 hours ago...
+    for k in range(30, 0, -1):
+        lab.save_bar(c, "MNQ", NOW - dt.timedelta(minutes=k), 27010.0)         # ...and the same price has landed every minute since
+    c.commit(); c.close()
+    r = proof.public_record()
+    got = {m["sym"]: (m["last_price_utc"], m["last_change_utc"]) for m in r["markets"]}
+    minute = lambda t: t.replace(second=0, microsecond=0).isoformat()
+    assert got["MES"] == (minute(old), minute(old))
+    assert got["MNQ"] == (minute(NOW - dt.timedelta(minutes=1)), minute(old))  # fresh bars, stale price: both are told
+    c = lab.db()
+    c.execute("DELETE FROM bars WHERE sym='MES'")
+    lab.save_bar(c, "MES", NOW, 7300.0)                                        # one bar only: a price, and no move to date
+    c.commit(); c.close()
+    mes = next(m for m in proof.public_record()["markets"] if m["sym"] == "MES")
+    assert mes["last_price_utc"] == minute(NOW) and mes["last_change_utc"] is None
+    saved, lab.DB_PATH = lab.DB_PATH, lab.DB_PATH + ".missing"                 # no lab database: nothing to say, no error
+    try:
+        assert proof._last_price(lab) == {}
+    finally:
+        lab.DB_PATH = saved
+
+
 def test_nothing_private_leaves():
     blob = json.dumps(proof.public_record())
-    for word in ("params", "lookback", "MES-902", "MNQ-900", '"rules": "Go', "backtest", "retired_why"):
+    for word in ("params", "lookback", "MES-902", "MNQ-900", '"rules": "Go', "backtest", "retired_why", "27010", "7300.0"):
         assert word not in blob, word
     assert chr(0x2014) not in blob and chr(0x2013) not in blob
 
