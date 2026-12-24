@@ -80,6 +80,13 @@
      book, including the scalping and swing eras that came before.
    - The lab only trades on the real CME feed. On the ETF proxy feed it stays
      idle and says so.
+   - The lab only trades on a FRESH price. Each quote carries the time of the
+     bar it came from; a market whose newest bar is older than a few minutes
+     (a feed reconnect replaying the day, a dead feed, a lapsed data plan) is
+     paused for that minute: no bar is saved and no trade is opened or worked
+     on it. A trade that reaches its time limit or the 5 PM flat while its
+     market is paused is closed at the last fresh price on file, and the book
+     says so.
 ==============================================================================
 """
 import os
@@ -134,6 +141,7 @@ BT_CANDIDATES = int(_num("LAB_TAPE_TEST_CANDIDATES", 6))   # rivals replayed for
 BARS_KEEP_DAYS = max(BT_DAYS + 2, 6)                   # one minute bars kept on file
 LAST_ENTRY    = (15, 30)                               # no new swing after this, ET
 BARS_MIN      = 600                                    # minutes of tape each live tick looks at
+MAX_QUOTE_AGE = _num("LAB_MAX_QUOTE_AGE_SEC", 180)     # a price from a bar older than this is stale: the market is paused
 GAP_EXIT_MIN  = 60                                     # a relative value trade is held at least an hour before "gap closed" can end it: no scalps
 
 MARKETS = {
@@ -862,6 +870,73 @@ def _trades_today(conn, sid, now_et):
                         (sid, day_start.astimezone(dt.timezone.utc).isoformat())).fetchone()["c"]
 
 
+def quote_age(qt, now_utc):
+    """Seconds since the bar behind this quote, or None when the quote carries
+    no time. A quote without a time is treated as stale: the lab never trades
+    on a price it cannot date."""
+    try:
+        return now_utc.timestamp() - float(qt.get("asof"))
+    except (TypeError, ValueError, AttributeError):
+        return None
+
+
+def _why_stale(qt, feed_ok, now_utc):
+    """None when the quote is fresh enough to trade on, else why not, in words."""
+    if not feed_ok:
+        return "not on the CME feed"
+    if not (qt or {}).get("price"):
+        return "no price from the CME feed"
+    age = quote_age(qt, now_utc)
+    if age is None:
+        return "the price carries no time"
+    if age > MAX_QUOTE_AGE:
+        return (f"the newest price is {age / 3600:.1f} hours old" if age >= 5400
+                else f"the newest price is {age / 60:.0f} minutes old")
+    return None
+
+
+def _pause_notes(conn, stale, now_utc):
+    """One log line when a market pauses for want of a fresh price, one when it
+    comes back. Never a line a minute."""
+    for sym in MARKETS:
+        since = meta_get(conn, f"stale_{sym}")
+        if sym in stale and not since:
+            meta_set(conn, f"stale_{sym}", now_utc.isoformat())
+            note(conn, sym, "feed", f"{sym} paused: {stale[sym]}. No bar is saved and no trade is opened or worked "
+                 "until a fresh price arrives.", now_utc)
+        elif sym not in stale and since:
+            meta_set(conn, f"stale_{sym}", "")
+            mins = (now_utc - _parse_utc(since)).total_seconds() / 60.0
+            note(conn, sym, "feed", f"{sym} has a fresh price again after {mins:.0f} min paused", now_utc)
+
+
+def _close_stranded(conn, sym, now_et, now_utc):
+    """A paused market cannot be worked, but the lab still never holds past a
+    trade's time limit or across the 5 PM maintenance hour. Such a trade is
+    closed at the last fresh price on file, which is the honest best guess, and
+    the reason says it. Returns how many closed."""
+    last = conn.execute("SELECT ts,px FROM bars WHERE sym=? ORDER BY ts DESC LIMIT 1", (sym,)).fetchone()
+    if not last:
+        return 0
+    m, n = MARKETS[sym], 0
+    for t in [dict(r) for r in conn.execute("SELECT * FROM trades WHERE sym=? AND status='open'", (sym,))]:
+        if not (must_flat(now_et) or now_utc >= _parse_utc(t["deadline_utc"])):
+            continue
+        px = float(last["px"])
+        pnl = _close(conn, t, px, "feed paused: closed at last fresh price", now_utc, m)
+        s = conn.execute("SELECT state FROM strategies WHERE id=?", (t["strat"],)).fetchone()
+        st = json.loads((s and s["state"]) or "{}")
+        st["last_exit"] = now_utc.isoformat()
+        conn.execute("UPDATE strategies SET state=? WHERE id=?", (json.dumps(st), t["strat"]))
+        at = dt.datetime.fromtimestamp(int(last["ts"]), dt.timezone.utc).astimezone(ET)
+        risk = _risk(t)
+        note(conn, sym, "exit", f"{t['strat']} closed {t['side']} at {px:.2f}, the last fresh price ({at:%I:%M %p} ET), "
+             f"because its market was paused when it had to close: {'+' if pnl >= 0 else '-'}${abs(pnl):.2f}"
+             + (f" ({pnl / risk:+.2f}R)" if risk else ""), now_utc)
+        n += 1
+    return n
+
+
 def tick(now_utc=None, quotes_fn=None, news_fn=None):
     """One pass. quotes_fn and news_fn are injectable for tests."""
     out = {"enabled": ENABLED, "entries": 0, "exits": 0, "phase": "", "feed_ok": False}
@@ -893,20 +968,32 @@ def tick(now_utc=None, quotes_fn=None, news_fn=None):
         provider = (q.get("_meta") or {}).get("provider", "")
         feed_ok = provider in REAL_FEEDS
         out["feed_ok"] = feed_ok
-        meta_set(conn, "last_tick", json.dumps({"t": now_utc.isoformat(), "phase": ph, "feed_ok": feed_ok, "feed": provider}))
-        if not feed_ok:
+
+        # only a fresh price goes on file. A stale one (a reconnect replaying
+        # the day, a dead or lapsed feed) pauses its market for this minute.
+        prices, stale = {}, {}
+        for sym in MARKETS:
+            qt = q.get(sym) or {}
+            why = _why_stale(qt, feed_ok, now_utc)
+            if why:
+                stale[sym] = why
+            else:
+                prices[sym] = float(qt["price"])
+        out["stale"] = sorted(stale)
+        _pause_notes(conn, stale, now_utc)
+        for sym in stale:
+            out["exits"] += _close_stranded(conn, sym, now_et, now_utc)
+        meta_set(conn, "last_tick", json.dumps({"t": now_utc.isoformat(), "phase": ph, "feed_ok": feed_ok, "feed": provider,
+                                                "stale": stale}))
+        if not prices:
             conn.commit()
             return out
         news_all = (news_fn or fetch_news)(now_utc - dt.timedelta(minutes=45))
 
         # both markets' bars go on file first: a relative value strategy needs
         # this minute's price for its own market and for the sister index
-        prices = {}
-        for sym in MARKETS:
-            px = (q.get(sym) or {}).get("price")
-            if px:
-                prices[sym] = float(px)
-                save_bar(conn, sym, now_utc, prices[sym])
+        for sym, px in prices.items():
+            save_bar(conn, sym, now_utc, px)
         raw = {sym: recent_bars(conn, sym, now_utc, BARS_MIN) for sym in prices}
 
         for sym, m in MARKETS.items():
