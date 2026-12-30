@@ -479,6 +479,61 @@ def test_contract_codes_sort_by_expiry():
     assert r("") is None and r("MES") is None and r("MES.c.0") is None
 
 
+def test_review_waits_for_prices():
+    """Dec 28th: with no price since Dec 20th, the daily review retired three
+    strategies as "never fired" and seated new ones, and the public count of
+    strategies tried went up. A review with no price on file changes nothing,
+    and the days without prices do not count against anyone once they return."""
+    keep = lab.DB_PATH
+    try:
+        lab.DB_PATH = os.path.join(tempfile.mkdtemp(prefix="lab_review_"), "lab.db")
+        lab.db_init()
+        c = lab.db()
+        made = dt.datetime(2026, 12, 14, 15, 0, tzinfo=UTC).isoformat()
+        p = {"target": 2.0, "stop": 1.0, "hold": 120, "session": "ny", "protect": 0, "regime": "any", "lookback": 120, "buffer": 0.2}
+        for sym in lab.MARKETS:
+            c.execute("""INSERT INTO strategies (id,sym,gen,parent,family,params,status,created_utc,why,state,era)
+                         VALUES (?,?,1,NULL,'breakout',?, 'active', ?, 'test', '{}', ?)""", (f"{sym}-201", sym, json.dumps(p), made, lab.RULES))
+            c.execute("INSERT INTO meta (k,v) VALUES (?,?)", (f"rules_{sym}", lab.RULES))
+        c.commit(); c.close()
+        q = lambda t: (lambda syms: {"MNQ": {"price": 28000.0, "asof": t.timestamp()}, "MES": {"price": 7000.0, "asof": t.timestamp()},
+                                     "_meta": {"provider": "databento"}})
+        def priced(day):                                                      # one quiet hour of prices
+            t0 = dt.datetime(2026, 12, day, 15, 0, tzinfo=UTC)
+            for k in range(60):
+                t = t0 + dt.timedelta(minutes=k)
+                _quiet(lambda: lab.tick(t, q(t), lambda s: []))
+        bench = lambda c: {r["id"]: r["status"] for r in c.execute("SELECT id,status FROM strategies")}
+        priced(17)
+        r = _quiet(lambda: lab.tick(dt.datetime(2026, 12, 21, 22, 0, tzinfo=UTC), lambda s: {}, lambda s: []))   # Mon 5 PM ET, no price since Thu
+        c = lab.db()
+        assert bench(c) == {"MNQ-201": "active", "MES-201": "active"}, bench(c)
+        log = [x["text"] for x in c.execute("SELECT text FROM log WHERE kind='review' ORDER BY id")]
+        assert len(log) == 2 and all("Daily review skipped" in x and "Dec 17, 10:59 AM ET" in x for x in log), log
+        c.close()
+        _quiet(lambda: lab.tick(dt.datetime(2026, 12, 21, 22, 30, tzinfo=UTC), lambda s: {}, lambda s: []))      # once a day
+        c = lab.db()
+        assert c.execute("SELECT COUNT(*) n FROM log WHERE kind='review'").fetchone()["n"] == 2
+        c.close()
+        priced(22)                                                            # prices are back on Tuesday
+        _quiet(lambda: lab.tick(dt.datetime(2026, 12, 22, 22, 0, tzinfo=UTC), lambda s: {}, lambda s: []))
+        c = lab.db()
+        st = bench(c)
+        assert st["MNQ-201"] == "active" and st["MES-201"] == "active", st    # 8 days old, but none of them could trade until today
+        assert lab.meta_get(c, "review_resumed_MNQ") and not lab.meta_get(c, "review_skipped_MNQ")
+        assert "Daily review done" in c.execute("SELECT text FROM log WHERE kind='review' AND sym='MNQ' ORDER BY id DESC").fetchone()["text"]
+        c.close()
+        priced(28)                                                            # a normal week later the idle rule still works
+        _quiet(lambda: lab.tick(dt.datetime(2026, 12, 28, 22, 0, tzinfo=UTC), lambda s: {}, lambda s: []))
+        c = lab.db()
+        st = bench(c)
+        assert st["MNQ-201"] == "retired" and "no trade in 6 days" in c.execute(
+            "SELECT retired_why w FROM strategies WHERE id='MNQ-201'").fetchone()["w"], st
+        c.close()
+    finally:
+        lab.DB_PATH = keep
+
+
 if __name__ == "__main__":
     for name, fn in list(globals().items()):
         if name.startswith("test_") and callable(fn):
