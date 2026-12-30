@@ -87,6 +87,12 @@
      on it. A trade that reaches its time limit or the 5 PM flat while its
      market is paused is closed at the last fresh price on file, and the book
      says so.
+   - The daily review only judges a market that had a price to trade on. If
+     no price for it has gone on file in the last day (a dead feed, a lapsed
+     data plan), the review for that market is skipped and the log says why:
+     nothing is retired, created or crowned on a day nobody could trade. When
+     prices come back, the "never fired" clock starts again from that review,
+     so the days without prices do not count against any strategy.
 ==============================================================================
 """
 import os
@@ -129,6 +135,7 @@ POPULATION    = int(_num("LAB_POPULATION", 14))        # strategies running per 
 MIN_EVAL      = int(_num("LAB_MIN_EVAL_TRADES", 10))   # closed trades before a strategy can be judged
 MIN_CHAMPION  = int(_num("LAB_MIN_CHAMPION_TRADES", 20))
 IDLE_DAYS     = _num("LAB_IDLE_DAYS", 4)               # no trade in this long: retired as never firing
+REVIEW_PRICE_HOURS = _num("LAB_REVIEW_NEEDS_PRICE_HOURS", 24)   # no bar on file this recent: the market's review is skipped
 COMMISSION_RT = _num("LAB_COMMISSION_RT", 1.40)        # dollars per micro contract, round trip
 SLIP_TICKS    = _num("LAB_SLIPPAGE_TICKS", 1)          # per side, always against us
 COOLDOWN_MIN  = _num("LAB_COOLDOWN_MIN", 30)           # rest after a trade closes
@@ -937,6 +944,24 @@ def _close_stranded(conn, sym, now_et, now_utc):
     return n
 
 
+def _priced_recently(conn, sym, now_utc):
+    """True when a price for this market went on file within REVIEW_PRICE_HOURS."""
+    r = conn.execute("SELECT MAX(ts) ts FROM bars WHERE sym=?", (sym,)).fetchone()
+    return bool(r and r["ts"] and r["ts"] >= now_utc.timestamp() - REVIEW_PRICE_HOURS * 3600)
+
+
+def _skip_review(conn, sym, now_utc):
+    """The day's review for a market with no price on file: nothing changes on
+    the bench, and the log says why, once a day."""
+    if not meta_get(conn, f"review_skipped_{sym}"):
+        meta_set(conn, f"review_skipped_{sym}", now_utc.isoformat())
+    r = conn.execute("SELECT MAX(ts) ts FROM bars WHERE sym=?", (sym,)).fetchone()
+    since = (dt.datetime.fromtimestamp(int(r["ts"]), dt.timezone.utc).astimezone(ET).strftime("%b %d, %I:%M %p ET")
+             if r and r["ts"] else "nothing on file")
+    note(conn, sym, "review", f"Daily review skipped: no {sym} price on file in the last {REVIEW_PRICE_HOURS:g} hours "
+         f"(newest: {since}). No strategy is retired, created or crowned on a day it could not trade.", now_utc)
+
+
 def tick(now_utc=None, quotes_fn=None, news_fn=None):
     """One pass. quotes_fn and news_fn are injectable for tests."""
     out = {"enabled": ENABLED, "entries": 0, "exits": 0, "phase": "", "feed_ok": False}
@@ -953,7 +978,13 @@ def tick(now_utc=None, quotes_fn=None, news_fn=None):
         if ph == "maintenance" and meta_get(conn, "reviewed_day") != now_et.strftime("%Y-%m-%d"):
             for sym in MARKETS:
                 if meta_get(conn, f"rules_{sym}") == RULES:
-                    review(conn, sym, now_utc, bt)
+                    if _priced_recently(conn, sym, now_utc):
+                        if meta_get(conn, f"review_skipped_{sym}"):
+                            meta_set(conn, f"review_skipped_{sym}", "")
+                            meta_set(conn, f"review_resumed_{sym}", now_utc.isoformat())
+                        review(conn, sym, now_utc, bt)
+                    else:
+                        _skip_review(conn, sym, now_utc)
             meta_set(conn, "reviewed_day", now_et.strftime("%Y-%m-%d"))
         conn.commit()
         if ph != "open":
@@ -1139,8 +1170,12 @@ def review(conn, sym, now_utc, bt=None):
     live = [dict(r) for r in conn.execute("SELECT * FROM strategies WHERE sym=? AND status IN ('active','champion')", (sym,))]
     scored = [(s, stats(_closed(conn, s["id"]))) for s in live]
     retire = []
+    resumed = meta_get(conn, f"review_resumed_{sym}")        # prices came back: days without them do not count as idle
     for s, st in scored:
-        age_d = (now_utc - _parse_utc(s["created_utc"])).total_seconds() / 86400
+        since = _parse_utc(s["created_utc"])
+        if resumed and _parse_utc(resumed) > since:
+            since = _parse_utc(resumed)
+        age_d = (now_utc - since).total_seconds() / 86400
         if st["trades"] >= MIN_EVAL and _edge(st) < 0:
             retire.append((s, st, f"Retired after {st['trades']} trades: it lost {abs(_edge(st)):.2f}R a trade on average "
                                   f"(${st['pnl']:.2f} in total, {st['win_rate']}% winners)."))
